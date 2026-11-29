@@ -5,7 +5,7 @@
      5 Buttons         6 Forms         7 List rows       8 Attendance buttons
      9 Chips + status colors + badges  10 Progress + small bits
      11 Dialogs + toast  12 Phone layout  13 Print  14 Summary tables
-     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch
+     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch  20 Compact phone layout
    Colors that carry meaning: --present --absent --late --excused (attendance)
                               --paid --partial --unpaid (payments)
    Quick restyle: change the variables in sections 1 and 2 only.
@@ -228,3 +228,15 @@ html.theme-anim .sw-thumb{transition:transform 300ms ease-in-out!important}
 html.theme-anim .sw-thumb svg{transition:opacity 300ms ease-in-out,transform 300ms ease-in-out!important}
 @media(max-width:640px){#theme.switch{order:2}}
 @media(prefers-reduced-motion:reduce){html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::after,.switch,.sw-thumb,.sw-thumb svg{transition:none!important}}
+
+/* ---------- 20. COMPACT PHONE LAYOUT: one-line page links, one-line count chips ---------- */
+@media(max-width:640px){
+  header .wrap{padding:8px 14px;gap:8px 10px}
+  nav{flex-wrap:nowrap;justify-content:space-between;gap:2px}
+  nav a{flex:1 1 auto;text-align:center;white-space:nowrap;padding:9px 6px;font-size:13.5px}
+  .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+  .chip{flex-direction:column;justify-content:center;gap:1px;padding:8px 1px;border-radius:14px;font-size:10px;line-height:1.2;text-align:center;min-width:0;overflow:hidden;white-space:nowrap}
+  .chip b{order:-1;font-size:20px;font-weight:800;line-height:1.1;color:var(--c)}
+  .chip i{display:none}
+}
+@media(max-width:340px){.chip{font-size:9px}.chip b{font-size:18px}nav a{font-size:12.5px;padding:9px 4px}}
