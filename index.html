@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sheet, Singil!</title>
+<title>Fund Sheet</title>
 <!-- ============ ADD YOUR FAVICON IMAGE HERE ============
      Replace the files inside the /singil folder with your own image (keep the same file names).
      Instructions: singillogo/README.txt -->
@@ -13,19 +13,30 @@
 <!-- ============ END FAVICON ============ -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#4f46e5">
-<link rel="stylesheet" href="styles.css?v=4">
+<script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="#home">Sheet, Singil!</a>
+<a class="brand" href="#home">Fund Sheet</a>
 <span id="sync" role="status"></span>
 <nav id="nav"></nav>
+<button id="theme" class="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+  <svg class="sw-ic sw-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+  <svg class="sw-ic sw-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.7.7 0 0 0-.9-.9A10 10 0 1 0 21.4 15.5a.7.7 0 0 0-.9-.9z"/></svg>
+  <span class="sw-thumb" aria-hidden="true">
+    <svg class="t-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+    <svg class="t-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.7.7 0 0 0-.9-.9A10 10 0 1 0 21.4 15.5a.7.7 0 0 0-.9-.9z"/></svg>
+  </span>
+</button>
 <button id="burger" class="icon-btn" data-act="menu" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></header>
 <div id="menu" class="menu" role="menu" hidden></div>
 <main class="wrap" id="app"></main>
 <dialog id="dlg"><form id="dlgForm"><h2 id="dlgT"></h2><div id="dlgB"></div>
 <div class="dfoot"><button type="button" class="btn" id="dlgNo">Cancel</button><button type="button" class="btn dng" id="dlgX" hidden></button><button class="btn pri" id="dlgOk"></button></div></form></dialog>
+<dialog id="guide" aria-labelledby="gT"><div class="g-dots" id="gDots"></div><div class="g-ico" id="gIco" aria-hidden="true"></div><h2 id="gT"></h2><div id="gB"></div>
+<div class="dfoot"><button type="button" class="btn" id="gSkip">Skip</button><button type="button" class="btn" id="gBack">Back</button><button type="button" class="btn pri" id="gNext">Next</button></div></dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="rf" accept="application/json,.json" hidden>
 <script src="supabase.js"></script>
@@ -131,12 +142,12 @@ async function start(u,home){
   user=u;role='admin';
   try{localStorage.setItem('cm2_last',JSON.stringify({id:u.id,email:u.email,section:(u.user_metadata&&u.user_metadata.section_name)||u.section||''}))}catch(e){}
   const cached=readCache();
-  if(cached){applyCache(cached);loadDraft();if(home)location.hash='home';render();bgSync();return}
+  if(cached){applyCache(cached);loadDraft();if(home)location.hash='home';render();bgSync();maybeGuide();return}
   try{
     if(!navigator.onLine)throw new Error('offline');
     await loadAll(true);
   }catch(e){toast(navigator.onLine?'Could not load data: '+e.message:'You are offline. Connect to the internet once to load your data.')}
-  loadDraft();if(home)location.hash='home';render();
+  loadDraft();if(home)location.hash='home';render();maybeGuide();
 }
 async function bgSync(){
   if(!navigator.onLine)return;
@@ -194,7 +205,7 @@ const STAT=['Present','Absent','Late','Excused'];
 const nowTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const fmtTime=t=>t?new Date('1970-01-01T'+t).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'}):'';
 let ui={time:nowTime(),q:'',date:today(),marks:{},open:{},fc:'all',fs:'all',subject:'',scope:'all'};
-const ABOUT=Object.assign({site:'Sheet, Singil!',by:'Precious Angel',photo:'photo.jpg',portfolio:'https://preciousangelnignacio-portfolio.vercel.app/',project:'This web app helps class officers take attendance and track class contributions in one place. It keeps one shared student list, records every payment, and prints clean summaries.',message:'Thank you for using this classroom management system. This project was created to make classroom attendance monitoring and class financial records easier, faster, and more organized. I hope this tool helps students and class officers manage their responsibilities more conveniently.'},window.SINGIL_ABOUT||{});
+const ABOUT=Object.assign({site:'Fund Sheet',by:'Precious Angel',photo:'photo.jpg',portfolio:'https://preciousangelnignacio-portfolio.vercel.app/',project:'This web app helps class officers take attendance and track class contributions in one place. It keeps one shared student list, records every payment, and prints clean summaries.',message:'Thank you for using this classroom management system. This project was created to make classroom attendance monitoring and class financial records easier, faster, and more organized. I hope this tool helps students and class officers manage their responsibilities more conveniently.'},window.SINGIL_ABOUT||{});
 document.title=ABOUT.site;$('.brand').textContent=ABOUT.site;
 let dlgFn=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200)}
@@ -238,7 +249,34 @@ function cStats(c){
   return r;
 }
 function attCounts(marks,ids){const r={Present:0,Absent:0,Late:0,Excused:0,Unmarked:0};ids.forEach(id=>r[marks[id]||'Unmarked']++);return r}
-const chips=r=>Object.entries(r).filter(([k,v])=>k!=='Unmarked'||v).map(([k,v])=>`<span class="chip ${k}">${k}: ${v}</span>`).join('');
+const chips=r=>Object.entries(r).filter(([k,v])=>k!=='Unmarked'||v).map(([k,v])=>`<span class="chip ${k}"><i></i>${k} <b>${v}</b></span>`).join('');
+/* ---------- First-time user guide ---------- */
+const GUIDE=[
+ {ico:'👋',t:'Welcome to Fund Sheet',p:'Your class attendance and money records in one place. Here is a one-minute tour.',li:['<b>Attendance:</b> mark who is present, absent, late or excused.','<b>Treasurer:</b> collect contributions and weekly dues, and see who has paid.','<b>Works offline:</b> changes are saved on your device and sync when the internet is back.']},
+ {ico:'👥',t:'Step 1: Add your students',p:'Open <b>Students</b> from the top menu. Every other page uses this one list.',li:['Type a name and tap <b>Add student</b>, or tap <b>Bulk add</b> and paste a whole list, one name per line.','Tick <b>Irregular</b> for irregular students.','Use the <b>⋮</b> button beside a name to edit, mark irregular or archive.']},
+ {ico:'✅',t:'Step 2: Take attendance',p:'Open <b>Attendance</b>.',li:['Pick the date, time and subject, then tap <b>Present, Absent, Late or Excused</b> for each student.','<b>Mark all present</b> saves time. Then tap <b>Save attendance</b>.','Use <b>Print</b> or <b>PDF</b> for a copy, and <b>History</b> to see past records.','If you leave before saving, the app asks you first.']},
+ {ico:'💰',t:'Step 3: Collect payments',p:'Open <b>Treasurer</b>.',li:['Tap <b>New contribution</b>. Choose a one-time or weekly payment, and who it applies to: everyone, regular, irregular or selected students.','Open a contribution and tap <b>Record payment</b>. Students can pay several weeks ahead.','<b>Full summary</b> shows everything, with Print and PDF.']},
+ {ico:'⚙️',t:'Good to know',p:'A few things that help.',li:['The <b>☰ menu</b> (top right) has Backup, Restore, Start new semester and Sign out. Download a backup once in a while.','Look at the top of the page for <b>Saved</b> or <b>Offline</b> to see if your changes are safe.','Your records are private to your account. You can reopen this guide anytime from the ☰ menu.']}
+];
+let gi=0;
+const gk=()=>'cm_guide_'+(user&&user.id);
+function guideRender(){const g=GUIDE[gi],n=GUIDE.length;
+  $('#gDots').innerHTML=GUIDE.map((_,i)=>`<i class="${i<=gi?'on':''}"></i>`).join('');
+  $('#gIco').textContent=g.ico;$('#gT').textContent=g.t;
+  $('#gB').innerHTML=`<p>${g.p}</p><ul>${g.li.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  $('#gBack').hidden=gi===0;$('#gSkip').hidden=gi===n-1;$('#gNext').textContent=gi===n-1?'Get started':'Next'}
+function openGuide(){gi=0;guideRender();$('#guide').showModal()}
+$('#gNext').onclick=()=>{if(gi<GUIDE.length-1){gi++;guideRender()}else{$('#guide').close();if(!roster().length)location.hash='#students'}};
+$('#gBack').onclick=()=>{if(gi>0){gi--;guideRender()}};
+$('#gSkip').onclick=()=>$('#guide').close();
+$('#guide').addEventListener('close',()=>{try{localStorage.setItem(gk(),'1')}catch(e){}});
+/* Show the guide once, only to a brand-new account with no data yet. */
+function maybeGuide(){
+  if(!user)return;let seen=false;try{seen=!!localStorage.getItem(gk())}catch(e){}
+  if(seen)return;
+  if(S.students.length||S.contributions.length||S.attendance.length){try{localStorage.setItem(gk(),'1')}catch(e){}return}
+  setTimeout(()=>{if(user&&!$('#dlg').open)openGuide()},600);
+}
 /* ---------- Unsaved attendance guard ---------- */
 let curHash=location.hash,allowNav=false;
 const rt=h=>(h||'').replace(/^#/,'').split('/')[0]||'home';
@@ -273,6 +311,7 @@ login(){
 home(){
   const c=S.contributions.length;
   return `<h1>${esc(sec()||'Good to see you')}</h1><p class="sub">${roster().length} students · ${S.attendance.length} attendance records · ${c} contributions</p>
+  ${S.students.length?'':`<a class="card hero" href="#students" style="border-color:var(--accent)"><h2>Start here: add your students</h2><p>Add your class list first. Attendance and payments both use it.</p></a>`}
   <div class="grid2">
    ${can('att')?`<a class="card hero" href="#attendance"><h2>Attendance</h2><p>Take attendance in seconds, then review past records.</p></a>`:''}
    ${can('tre')?`<a class="card hero" href="#treasurer"><h2>Treasurer</h2><p>Create contributions and record payments.</p></a>`:''}
@@ -327,7 +366,7 @@ treasurer(){
    const late=c.due&&c.due<today()&&t.Paid<target(c).length;
    return `<a class="card hero" href="#c/${c.id}" style="display:block"><h2>${esc(c.name)}</h2><div class="meta" style="color:var(--mute);font-size:14px">${esc(cMeta(c))}${late?' · <b class="Unpaid">Overdue</b>':''}</div>
    <div class="prog"><i style="width:${pct}%"></i></div><div class="big">${peso(t.collected)} <span class="meta" style="font-size:15px;font-weight:600;color:var(--mute)">of ${peso(t.expected)}</span></div>
-   <div class="chips" style="margin:10px 0 0"><span class="chip Paid">Paid: ${t.Paid}</span><span class="chip Partial">Partial: ${t.Partial}</span><span class="chip Unpaid">Unpaid: ${t.Unpaid}</span></div></a>`}).join(''):`<div class="card">${empty(cs.length?'All contributions are complete.':'No contributions yet. Create one to start collecting.')}</div>`}
+   <div class="chips" style="margin:10px 0 0"><span class="chip Paid"><i></i>Paid <b>${t.Paid}</b></span><span class="chip Partial"><i></i>Partial <b>${t.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${t.Unpaid}</b></span></div></a>`}).join(''):`<div class="card">${empty(cs.length?'All contributions are complete.':'No contributions yet. Create one to start collecting.')}</div>`}
   ${dn.length?`<h2 style="margin:28px 0 4px">Completed (${dn.length})</h2><p class="sub">Paid in full by everyone. Remove them to keep your list clean.</p>${dn.map(c=>`<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:160px"><h2>${esc(c.name)}</h2><div style="color:var(--mute);font-size:14px">${peso(cStats(c).collected)} collected · <b class="Paid">Complete</b></div></div><a class="btn sm" href="#c/${c.id}">View</a><button class="btn sm dng" data-act="delC" data-id="${c.id}">Remove</button></div>`).join('')}<button class="btn dng" data-act="delDone">Remove all completed</button>`:''}`;
 },
 summary(){
@@ -337,7 +376,7 @@ summary(){
   return `<div class="noprint"><p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ Treasurer</a></p>
   <h1 style="margin-top:8px">Full summary</h1><p class="sub">Every contribution and every student’s payments in one place.</p>
   <div class="card"><div class="grid2" style="gap:20px"><div><div style="color:var(--mute);font-size:14px">Total collected</div><div class="big">${peso(tot.coll)}</div></div><div><div style="color:var(--mute);font-size:14px">Outstanding balance</div><div class="big">${peso(tot.out)}</div></div></div>
-  <div class="chips" style="margin:14px 0 0"><span class="chip Paid">Paid: ${tot.Paid}</span><span class="chip Partial">Partially paid: ${tot.Partial}</span><span class="chip Unpaid">Unpaid: ${tot.Unpaid}</span></div>
+  <div class="chips" style="margin:14px 0 0"><span class="chip Paid"><i></i>Paid <b>${tot.Paid}</b></span><span class="chip Partial"><i></i>Partially paid <b>${tot.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${tot.Unpaid}</b></span></div>
   <p style="color:var(--mute);font-size:14px;margin:10px 0 0">${cs.length} contribution${cs.length===1?'':'s'}, ${sts.length} student${sts.length===1?'':'s'}. Counts are per student, per contribution.</p></div>
   <div class="bar"><input id="q" type="search" placeholder="Search students" value="${esc(ui.q)}" aria-label="Search students" autocomplete="off">
   <select id="fc" aria-label="Filter by contribution" style="flex:1;min-width:160px"><option value="all">All contributions</option>${cs.map(c=>`<option value="${c.id}"${ui.fc===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select>
@@ -366,7 +405,7 @@ contribution(id){
   return `<div class="noprint"><p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ All contributions</a></p>
   <h1 style="margin-top:8px">${esc(c.name)}</h1><p class="sub">${esc(cMeta(c))}${c.notes?'<br>'+esc(c.notes):''}</p>
   <div class="card"><div class="big">${peso(t.collected)} <span style="font-size:15px;font-weight:600;color:var(--mute)">collected of ${peso(t.expected)}</span></div>
-  <div class="chips" style="margin:12px 0 0"><span class="chip Paid">Paid: ${t.Paid}</span><span class="chip Partial">Partially paid: ${t.Partial}</span><span class="chip Unpaid">Unpaid: ${t.Unpaid}</span></div>
+  <div class="chips" style="margin:12px 0 0"><span class="chip Paid"><i></i>Paid <b>${t.Paid}</b></span><span class="chip Partial"><i></i>Partially paid <b>${t.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${t.Unpaid}</b></span></div>
   <div class="acts" style="margin-top:14px"><button class="btn sm pri" data-act="print">Print records</button><button class="btn sm" data-act="pdfC" data-id="${c.id}">Download PDF</button><button class="btn sm" data-act="editC" data-id="${c.id}">Edit</button><button class="btn sm dng" data-act="delC" data-id="${c.id}">Delete contribution</button></div></div>
   ${searchBar('Search students')}
   <div class="card">${list.length?list.map(s=>{const i=payInfo(c,s.id),o=ui.open[c.id+s.id];
@@ -465,7 +504,7 @@ function render(){
   let[v,arg]=route();if(NEED[v]&&!can(NEED[v]))v='home';
   $('#app').innerHTML=views[v](arg);
   const sec={home:'home',students:'students',attendance:'attendance',history:'attendance',treasurer:'treasurer',contribution:'treasurer',summary:'treasurer',about:'about'}[v];
-  $('#nav').innerHTML=[['home','Home'],['students','Students','stu'],['attendance','Attendance','att'],['treasurer','Treasurer','tre'],['about','About']].filter(x=>!x[2]||can(x[2])).map(([k,l])=>`<a href="#${k}" class="${k===sec?'on':''}">${l}</a>`).join('');
+  $('#nav').innerHTML=[['home','Home'],['students','Students','stu'],['attendance','Attendance','att'],['treasurer','Treasurer','tre']].filter(x=>!x[2]||can(x[2])).map(([k,l])=>`<a href="#${k}" class="${k===sec?'on':''}">${l}</a>`).join('');
   setSync();
   if(keep){const q=$('#q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
 }
@@ -494,7 +533,9 @@ const vMail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const vPass=p=>p.length<8?'Password must be at least 8 characters.':!/[A-Za-z]/.test(p)||!/\d/.test(p)?'Password needs at least one letter and one number.':'';
 const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 16'}])},
+  guide(){openGuide()},
+  about(){location.hash='#about'},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Fund Sheet · version 19'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
@@ -647,6 +688,16 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded&&!document.querySelector('dialog[open]')){reloaded=true;location.reload()}});
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
+/* ---------- Dark / light mode switch ---------- */
+const effTheme=()=>document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+function syncTheme(){const dark=effTheme()==='dark',b=$('#theme');if(b){b.setAttribute('aria-checked',String(dark));b.title=dark?'Switch to light mode':'Switch to dark mode'}
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0f1020':'#4f46e5'}
+function toggleTheme(){const h=document.documentElement,next=effTheme()==='dark'?'light':'dark';
+  h.classList.add('theme-anim');h.dataset.theme=next;try{localStorage.setItem('cm_theme',next)}catch(e){}syncTheme();
+  clearTimeout(toggleTheme.t);toggleTheme.t=setTimeout(()=>h.classList.remove('theme-anim'),400)}
+$('#theme').addEventListener('click',toggleTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{let saved=null;try{saved=localStorage.getItem('cm_theme')}catch(e){}if(!saved)syncTheme()});
+syncTheme();
 boot();
 </script>
 </body>
