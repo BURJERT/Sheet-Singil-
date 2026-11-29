@@ -228,3 +228,61 @@ html.theme-anim .sw-thumb{transition:transform 300ms ease-in-out!important}
 html.theme-anim .sw-thumb svg{transition:opacity 300ms ease-in-out,transform 300ms ease-in-out!important}
 @media(max-width:640px){#theme.switch{order:2}}
 @media(prefers-reduced-motion:reduce){html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::after,.switch,.sw-thumb,.sw-thumb svg{transition:none!important}}
+
+/* ---------- 20. PHONE CONTROLS: fit navigation and status items on one row ---------- */
+@media (max-width: 640px) {
+  /* Home, Students, Attendance, Treasurer. Four equal columns prevent wrapping. */
+  #nav {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    width: 100%;
+    flex-basis: 100%;
+  }
+  #nav a {
+    min-width: 0;
+    padding: 7px 1px;
+    font-size: clamp(9px, 2.8vw, 12px);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* Present, Absent, Late, Excused: keep four tappable buttons in one row. */
+  .att-row .seg {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    max-width: none;
+  }
+  .att-row .seg button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 1px;
+    font-size: clamp(9px, 2.8vw, 12px);
+    white-space: nowrap;
+  }
+
+  /* Attendance count chips use four columns; Unmarked can be a fifth item. */
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .chips:has(> .Paid) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .chips .chip {
+    min-width: 0;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 3px;
+    font-size: clamp(9px, 2.8vw, 12px);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .chips .chip i { width: 7px; height: 7px; }
+  .chips .chip b { font-size: 12px; }
+}
