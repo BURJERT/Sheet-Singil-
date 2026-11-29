@@ -1,0 +1,31 @@
+# Keeps the free Supabase project from being paused for inactivity.
+# Supabase pauses free projects that get almost no database activity for a week.
+# This sends a few tiny read requests every 8 hours. It uses only your PUBLIC URL and
+# publishable key (the same ones already in config.js), so no secrets are needed.
+#
+# Where to put it in GitHub:  .github/workflows/keep-alive.yml
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 1,9,17 * * *"   # three times a day (UTC)
+  workflow_dispatch:            # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database
+        env:
+          SUPABASE_URL: "https://kjhmvhzctrinbapkrtmy.supabase.co"
+          SUPABASE_KEY: "sb_publishable_95qT25Qh4lB8PcfTD1liHA_Nk2mQpWI"
+        run: |
+          fail=0
+          for t in students attendance contributions payments; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+              "$SUPABASE_URL/rest/v1/$t?select=id&limit=1" -H "apikey: $SUPABASE_KEY")
+            echo "$t -> HTTP $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          # A failed run makes GitHub email you, which also warns you if the project is paused.
+          exit $fail
