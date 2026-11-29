@@ -5,7 +5,7 @@
      5 Buttons         6 Forms         7 List rows       8 Attendance buttons
      9 Chips + status colors + badges  10 Progress + small bits
      11 Dialogs + toast  12 Phone layout  13 Print  14 Summary tables
-     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page
+     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide
    Colors that carry meaning: --present --absent --late --excused (attendance)
                               --paid --partial --unpaid (payments)
    Quick restyle: change the variables in sections 1 and 2 only.
@@ -17,7 +17,7 @@
 
 /* ---------- 1. DESIGN TOKENS: colors, radius, font. Change these first ---------- */
 :root{--bg:#f6f7fb;--card:#fff;--ink:#14162b;--mute:#6b7089;--line:#e4e6f0;--accent:#4f46e5;--accent-ink:#fff;--accent-soft:#eceafd;
---present:#8b84ff;--absent:#8b84ff;--late:#8b84ff;--excused:#8b84ff;--paid:#8b84ff;--partial:#8b84ff;--unpaid:#8b84ff;
+--present:#15803d;--absent:#dc2626;--late:#b45309;--excused:#2563eb;--paid:#15803d;--partial:#b45309;--unpaid:#dc2626;
 --r:16px;--font:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 
@@ -80,9 +80,13 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
 
 /* ---------- 9. CHIPS + STATUS COLORS + BADGES (Paid / Partial / Unpaid too) ---------- */
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.chip{padding:8px 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid currentColor}
-.Present,.Paid{color:var(--present)}.Absent,.Unpaid{color:var(--absent)}.Late,.Partial{color:var(--late)}.Excused{color:var(--excused)}.Unmarked{color:var(--mute)}
-.badge{padding:4px 12px;border-radius:999px;font-weight:700;font-size:13px;border:1px solid currentColor}
+.Present,.Paid{--c:var(--present);color:var(--present)}.Absent,.Unpaid{--c:var(--absent);color:var(--absent)}.Late,.Partial{--c:var(--late);color:var(--late)}.Excused{--c:var(--excused);color:var(--excused)}.Unmarked{--c:var(--mute);color:var(--mute)}
+/* Count chips (Present: 3, Paid: 12 ...): soft tint + colored dot */
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 14px 7px 12px;border-radius:999px;font-weight:600;font-size:14px;color:var(--ink);background:var(--accent-soft);background:color-mix(in srgb,var(--c,var(--mute)) 13%,transparent)}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--mute));flex:none}
+.chip b{font-weight:800;font-size:15px}
+/* Status badges (Paid, Unpaid, Irregular ...): soft tint, colored text */
+.badge{display:inline-flex;align-items:center;padding:4px 11px;border-radius:999px;font-weight:700;font-size:13px;border:0;background:var(--accent-soft);background:color-mix(in srgb,var(--c,var(--mute)) 14%,transparent)}
 
 /* ---------- 10. PROGRESS BAR + BIG NUMBERS + SMALL BITS ---------- */
 .prog{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0}
@@ -139,7 +143,7 @@ header.top,.noprint,#toast,dialog,body::before{display:none!important}
 .st th{background:#eee}
 .st thead{display:table-header-group}
 .st tr{page-break-inside:avoid}
-.sumwrap .badge{border:0;color:#000!important;padding:0;font-weight:600}
+.sumwrap .badge{border:0;background:none!important;color:#000!important;padding:0;font-weight:600}
 }
 
 /* ---------- 15. HEADER SYNC STATUS + TEXT LINKS ---------- */
@@ -161,57 +165,7 @@ nav{order:3}
 .menu button.dng{color:var(--absent)}
 .menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 .menu-head{padding:8px 14px;font-size:13px;color:var(--mute);word-break:break-all}
-
-@media(max-width:640px){
-  header.top{
-    position:static;
-  }
-
-  .card{
-    padding:14px;
-  }
-
-  /* Keep each student row organized */
-  .att-row{
-    display:flex;
-    flex-direction:column;
-    align-items:stretch;
-    gap:10px;
-    width:100%;
-  }
-
-  /* Student name */
-  .att-row .nm{
-    flex:1 1 auto;
-    width:100%;
-    min-width:0;
-    overflow-wrap:anywhere;
-  }
-
-  /* Attendance buttons */
-  .att-row .seg{
-    display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:6px;
-    width:100%;
-    max-width:none;
-  }
-
-  .att-row .seg button{
-    width:100%;
-    min-width:0;
-    min-height:42px;
-    padding:0 2px;
-    font-size:12px;
-    white-space:nowrap;
-  }
-
-  /* Prevent horizontal overflow */
-  .att-row{
-    overflow:hidden;
-  }
-}
-
+@media(max-width:640px){#burger{order:3}nav{order:4;flex-basis:100%}}
 
 /* ---------- 17. ATTENDANCE PAGE: fields, toolbar, student rows ---------- */
 .att-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
@@ -243,3 +197,14 @@ nav{order:3}
 /* Dialog footer: allow 3 buttons (Cancel / Don't save / Save) */
 .dfoot{flex-wrap:wrap}
 .btn[hidden]{display:none}
+
+/* ---------- 18. FIRST-TIME GUIDE (welcome tour pop-up) ---------- */
+dialog#guide{width:min(460px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+.g-dots{display:flex;gap:6px;margin-bottom:14px}
+.g-dots i{width:22px;height:6px;border-radius:99px;background:var(--line)}
+.g-dots i.on{background:var(--accent)}
+.g-ico{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:10px}
+#gB p{margin:6px 0 10px;color:var(--mute)}
+#gB ul{margin:0;padding-left:20px}
+#gB li{margin:8px 0;line-height:1.45}
+#guide .dfoot .btn{min-width:90px}
