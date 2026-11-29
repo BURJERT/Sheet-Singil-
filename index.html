@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fund Sheet</title>
+<title>Sheet, Singil!</title>
 <!-- ============ ADD YOUR FAVICON IMAGE HERE ============
      Replace the files inside the /singil folder with your own image (keep the same file names).
      Instructions: singillogo/README.txt -->
@@ -18,7 +18,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="#home">Fund Sheet</a>
+<a class="brand" href="#home">Sheet, Singil!</a>
 <span id="sync" role="status"></span>
 <nav id="nav"></nav>
 <button id="theme" class="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
@@ -205,7 +205,7 @@ const STAT=['Present','Absent','Late','Excused'];
 const nowTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const fmtTime=t=>t?new Date('1970-01-01T'+t).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'}):'';
 let ui={time:nowTime(),q:'',date:today(),marks:{},open:{},fc:'all',fs:'all',subject:'',scope:'all'};
-const ABOUT=Object.assign({site:'Fund Sheet',by:'Precious Angel',photo:'photo.jpg',portfolio:'https://preciousangelnignacio-portfolio.vercel.app/',project:'This web app helps class officers take attendance and track class contributions in one place. It keeps one shared student list, records every payment, and prints clean summaries.',message:'Thank you for using this classroom management system. This project was created to make classroom attendance monitoring and class financial records easier, faster, and more organized. I hope this tool helps students and class officers manage their responsibilities more conveniently.'},window.SINGIL_ABOUT||{});
+const ABOUT=Object.assign({site:'Sheet, Singil!',by:'Precious Angel',photo:'photo.jpg',portfolio:'https://preciousangelnignacio-portfolio.vercel.app/',project:'This web app helps class officers take attendance and track class contributions in one place. It keeps one shared student list, records every payment, and prints clean summaries.',message:'Thank you for using this classroom management system. This project was created to make classroom attendance monitoring and class financial records easier, faster, and more organized. I hope this tool helps students and class officers manage their responsibilities more conveniently.'},window.SINGIL_ABOUT||{});
 document.title=ABOUT.site;$('.brand').textContent=ABOUT.site;
 let dlgFn=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200)}
@@ -252,7 +252,7 @@ function attCounts(marks,ids){const r={Present:0,Absent:0,Late:0,Excused:0,Unmar
 const chips=r=>Object.entries(r).filter(([k,v])=>k!=='Unmarked'||v).map(([k,v])=>`<span class="chip ${k}"><i></i>${k} <b>${v}</b></span>`).join('');
 /* ---------- First-time user guide ---------- */
 const GUIDE=[
- {ico:'👋',t:'Welcome to Fund Sheet',p:'Your class attendance and money records in one place. Here is a one-minute tour.',li:['<b>Attendance:</b> mark who is present, absent, late or excused.','<b>Treasurer:</b> collect contributions and weekly dues, and see who has paid.','<b>Works offline:</b> changes are saved on your device and sync when the internet is back.']},
+ {ico:'👋',t:'Welcome to Sheet, Singil!',p:'Your class attendance and money records in one place. Here is a one-minute tour.',li:['<b>Attendance:</b> mark who is present, absent, late or excused.','<b>Treasurer:</b> collect contributions and weekly dues, and see who has paid.','<b>Works offline:</b> changes are saved on your device and sync when the internet is back.']},
  {ico:'👥',t:'Step 1: Add your students',p:'Open <b>Students</b> from the top menu. Every other page uses this one list.',li:['Type a name and tap <b>Add student</b>, or tap <b>Bulk add</b> and paste a whole list, one name per line.','Tick <b>Irregular</b> for irregular students.','Use the <b>⋮</b> button beside a name to edit, mark irregular or archive.']},
  {ico:'✅',t:'Step 2: Take attendance',p:'Open <b>Attendance</b>.',li:['Pick the date, time and subject, then tap <b>Present, Absent, Late or Excused</b> for each student.','<b>Mark all present</b> saves time. Then tap <b>Save attendance</b>.','Use <b>Print</b> or <b>PDF</b> for a copy, and <b>History</b> to see past records.','If you leave before saving, the app asks you first.']},
  {ico:'💰',t:'Step 3: Collect payments',p:'Open <b>Treasurer</b>.',li:['Tap <b>New contribution</b>. Choose a one-time or weekly payment, and who it applies to: everyone, regular, irregular or selected students.','Open a contribution and tap <b>Record payment</b>. Students can pay several weeks ahead.','<b>Full summary</b> shows everything, with Print and PDF.']},
@@ -535,7 +535,7 @@ const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Fund Sheet · version 19'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 19'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
