@@ -169,6 +169,47 @@ dialog::backdrop{background:rgb(15 23 42 / .5)}
 .chips:has(.chip.Paid):has(.chip.Partial):has(.chip.Unpaid) .chip.Partial::before{width:8px;height:8px;background:#f59e0b}
 .chips:has(.chip.Paid):has(.chip.Partial):has(.chip.Unpaid) .chip.Unpaid::before{width:8px;height:8px;background:#f43f5e}
 
+/* Attendance status row: same dark horizontal container. */
+#app:has(.att-fields) .chips{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;
+  width:100%;
+  min-height:42px;
+  padding:10px 12px;
+  background:#1e293b;
+  border:1px solid #334155;
+  border-radius:8px;
+}
+#app:has(.att-fields) .chip{
+  min-width:0;
+  white-space:nowrap;
+  justify-content:center;
+  padding:5px 2px;
+  color:#f8fafc;
+  font-size:12px;
+}
+#app:has(.att-fields) .chip.Present::before{width:8px;height:8px;background:#10b981}
+#app:has(.att-fields) .chip.Absent::before{width:8px;height:8px;background:#f43f5e}
+#app:has(.att-fields) .chip.Late::before{width:8px;height:8px;background:#f59e0b}
+#app:has(.att-fields) .chip.Excused::before{width:8px;height:8px;background:#6366f1}
+#app:has(.att-fields) .chip.Unmarked::before{width:8px;height:8px;background:#94a3b8}
+
+/* Dark text fields for attendance and Treasurer list controls. */
+#app:has(.att-fields) .att-fields input,
+#app:has(.att-fields) .att-fields select,
+#app:has(.att-fields) #q{
+  background:#1e293b;
+  color:#f8fafc;
+  border:1px solid #334155;
+  border-radius:8px;
+  caret-color:#818cf8;
+}
+#app:has(.att-fields) .att-fields input::placeholder,
+#app:has(.att-fields) #q::placeholder{color:#94a3b8}
+#app:has(.att-fields) .att-fields input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.75}
+#app:has(.att-fields) .att-fields select option{background:#1e293b;color:#f8fafc}
+
 /* Print layout */
 .print-only{display:none}
 @media print{
@@ -223,6 +264,9 @@ dialog::backdrop{background:rgb(15 23 42 / .5)}
   .att-row .nm{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
   .seg button{padding:0 2px}
   #app:has(.att-fields) .att-actions .btn{flex:initial}
+  #app:has(.att-fields) .chips{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:9px 8px}
+  #app:has(.att-fields) .chip{font-size:10px;gap:4px;padding:4px 1px}
+  #app:has(.att-fields) .chip::before{width:7px!important;height:7px!important}
   .chips:has(.chip.Paid):has(.chip.Partial):has(.chip.Unpaid) .chip{font-size:11px;gap:5px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
