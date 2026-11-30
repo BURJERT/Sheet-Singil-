@@ -12,9 +12,9 @@
 <link rel="apple-touch-icon" href="singillogo/singillogo-180.png?v=7">
 <!-- ============ END FAVICON ============ -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -310,8 +310,8 @@ login(){
   return `<h1>${esc(ABOUT.site)}</h1><p class="sub">${M[1]}</p><form class="card" id="af" data-form="${m}" style="max-width:420px" novalidate><h2>${M[0]}</h2>${M[2]}<p id="lm" role="alert" style="color:var(--absent);font-weight:600;min-height:1.5em;margin:12px 0 0">${esc(ui.authMsg||'')}</p><div class="dfoot" style="justify-content:stretch"><button class="btn pri">${M[3]}</button></div>${M[4]}</form>`},
 home(){
   const c=S.contributions.length;
-  return `<h1>${esc(sec()||'Good to see you')}</h1><p class="sub">${roster().length} students · ${S.attendance.length} attendance records · ${c} contributions</p>
-  ${S.students.length?'':`<a class="card hero" href="#students" style="border-color:var(--accent)"><h2>Start here: add your students</h2><p>Add your class list first. Attendance and payments both use it.</p></a>`}
+  return `<h1>${esc(sec()||'Good to see you')}</h1><div class="card feature stats3"><div><div class="big">${roster().length}</div><span>Students</span></div><div><div class="big">${S.attendance.length}</div><span>Attendance records</span></div><div><div class="big">${c}</div><span>Contributions</span></div></div>
+  ${S.students.length?'':`<a class="card hero feature" href="#students"><h2>Start here: add your students</h2><p>Add your class list first. Attendance and payments both use it.</p></a>`}
   <div class="grid2">
    ${can('att')?`<a class="card hero" href="#attendance"><h2>Attendance</h2><p>Take attendance in seconds, then review past records.</p></a>`:''}
    ${can('tre')?`<a class="card hero" href="#treasurer"><h2>Treasurer</h2><p>Create contributions and record payments.</p></a>`:''}
@@ -375,7 +375,7 @@ summary(){
   const body=groups.length?groups.map(g=>`<div class="card"><h2>${esc(g.c.name)}</h2><div style="color:var(--mute);font-size:14px">${esc(cMeta(g.c))} · Collected ${peso(g.t.collected)} of ${peso(g.t.expected)}</div><div style="overflow-x:auto"><table class="st"><thead><tr><th>Student</th><th class="r">${isW(g.c)?'Due to date':'Required'}</th><th class="r">Paid</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="r">${peso(isW(g.c)?dueNow(g.c):g.c.amount)}</td><td class="r">${peso(r.i.paid)}</td><td class="r">${peso(r.i.bal)}</td><td><span class="badge ${r.i.status}">${r.i.status}</span>${isW(g.c)?'<div style="font-size:12px;color:var(--mute)">'+wkCell(g.c,r.i)+'</div>':''}</td></tr>`).join('')}</tbody></table></div><p class="noprint" style="margin:12px 0 0"><a href="#c/${g.c.id}" style="color:var(--accent);font-weight:700;text-decoration:none">Open to record payments ›</a></p></div>`).join(''):`<div class="card">${empty(!cs.length?'No contributions yet. Create one in Treasurer.':'No records match your filters.')}</div>`;
   return `<div class="noprint"><p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ Treasurer</a></p>
   <h1 style="margin-top:8px">Full summary</h1><p class="sub">Every contribution and every student’s payments in one place.</p>
-  <div class="card"><div class="grid2" style="gap:20px"><div><div style="color:var(--mute);font-size:14px">Total collected</div><div class="big">${peso(tot.coll)}</div></div><div><div style="color:var(--mute);font-size:14px">Outstanding balance</div><div class="big">${peso(tot.out)}</div></div></div>
+  <div class="card feature"><div class="grid2" style="gap:20px"><div><div style="color:var(--mute);font-size:14px">Total collected</div><div class="big">${peso(tot.coll)}</div></div><div><div style="color:var(--mute);font-size:14px">Outstanding balance</div><div class="big">${peso(tot.out)}</div></div></div>
   <div class="chips" style="margin:14px 0 0"><span class="chip Paid"><i></i>Paid <b>${tot.Paid}</b></span><span class="chip Partial"><i></i>Partially paid <b>${tot.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${tot.Unpaid}</b></span></div>
   <p style="color:var(--mute);font-size:14px;margin:10px 0 0">${cs.length} contribution${cs.length===1?'':'s'}, ${sts.length} student${sts.length===1?'':'s'}. Counts are per student, per contribution.</p></div>
   <div class="bar"><input id="q" type="search" placeholder="Search students" value="${esc(ui.q)}" aria-label="Search students" autocomplete="off">
@@ -391,7 +391,7 @@ summary(){
 about(){
   const p='margin:8px 0 0;max-width:65ch;line-height:1.7',ini=ABOUT.by.replace(/[\[\]]/g,'').split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join('').toUpperCase();
   return `<h1>About</h1><p class="sub">Who made this and why.</p>
-  <div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
+  <div class="card feature" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
   <div style="position:relative;width:120px;height:120px;flex:none;border-radius:50%;overflow:hidden;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:36px">${esc(ini)}${ABOUT.photo?`<img src="${esc(ABOUT.photo)}" alt="Photo of ${esc(ABOUT.by)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:''}</div>
   <div style="flex:1;min-width:220px"><div style="color:var(--mute);font-size:14px">Website name</div><div class="big">${esc(ABOUT.site)}</div>
   <div style="color:var(--mute);font-size:14px;margin-top:14px">Created by</div><div class="big">${esc(ABOUT.by)}</div>
@@ -404,7 +404,7 @@ contribution(id){
   const t=cStats(c),list=target(c).filter(match).sort(byName);
   return `<div class="noprint"><p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ All contributions</a></p>
   <h1 style="margin-top:8px">${esc(c.name)}</h1><p class="sub">${esc(cMeta(c))}${c.notes?'<br>'+esc(c.notes):''}</p>
-  <div class="card"><div class="big">${peso(t.collected)} <span style="font-size:15px;font-weight:600;color:var(--mute)">collected of ${peso(t.expected)}</span></div>
+  <div class="card feature"><div class="big">${peso(t.collected)} <span style="font-size:15px;font-weight:600;color:var(--mute)">collected of ${peso(t.expected)}</span></div>
   <div class="chips" style="margin:12px 0 0"><span class="chip Paid"><i></i>Paid <b>${t.Paid}</b></span><span class="chip Partial"><i></i>Partially paid <b>${t.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${t.Unpaid}</b></span></div>
   <div class="acts" style="margin-top:14px"><button class="btn sm pri" data-act="print">Print records</button><button class="btn sm" data-act="pdfC" data-id="${c.id}">Download PDF</button><button class="btn sm" data-act="editC" data-id="${c.id}">Edit</button><button class="btn sm dng" data-act="delC" data-id="${c.id}">Delete contribution</button></div></div>
   ${searchBar('Search students')}
@@ -535,7 +535,7 @@ const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 21'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 22'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
@@ -689,14 +689,13 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 /* ---------- Dark / light mode switch ---------- */
-const effTheme=()=>document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const effTheme=()=>document.documentElement.dataset.theme==='light'?'light':'dark';
 function syncTheme(){const dark=effTheme()==='dark',b=$('#theme');if(b){b.setAttribute('aria-checked',String(dark));b.title=dark?'Switch to light mode':'Switch to dark mode'}
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0f1020':'#4f46e5'}
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#1E3339':'#D6E1DE'}
 function toggleTheme(){const h=document.documentElement,next=effTheme()==='dark'?'light':'dark';
   h.classList.add('theme-anim');h.dataset.theme=next;try{localStorage.setItem('cm_theme',next)}catch(e){}syncTheme();
   clearTimeout(toggleTheme.t);toggleTheme.t=setTimeout(()=>h.classList.remove('theme-anim'),400)}
 $('#theme').addEventListener('click',toggleTheme);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{let saved=null;try{saved=localStorage.getItem('cm_theme')}catch(e){}if(!saved)syncTheme()});
 syncTheme();
 boot();
 </script>
