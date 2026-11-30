@@ -1,29 +1,35 @@
 /* =====================================================================
-   FUND SHEET - STYLES   (edit this one file to change the whole look)
+   SHEET, SINGIL! - STYLES   (edit this one file to change the whole look)
    Sections in file order:
      1 Design tokens   2 Dark mode     3 Base + layout   4 Cards + grid
      5 Buttons         6 Forms         7 List rows       8 Attendance buttons
      9 Chips + status colors + badges  10 Progress + small bits
      11 Dialogs + toast  12 Phone layout  13 Print  14 Summary tables
-     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch  20 Compact phone layout
+     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch  20 Compact phone layout  21 Moody petrol look
    Colors that carry meaning: --present --absent --late --excused (attendance)
                               --paid --partial --unpaid (payments)
    Quick restyle: change the variables in sections 1 and 2 only.
    ===================================================================== */
 
-/* Font file (kept on the site so it works offline) */
+/* Font files (kept on the site so they work offline) */
 @font-face{font-family:'Plus Jakarta Sans';src:url(fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
-/* Design tokens: swap these to match your portfolio exactly */
+@font-face{font-family:'DM Serif Display';src:url(fonts/dm-serif-display.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
 
-/* ---------- 1. DESIGN TOKENS: colors, radius, font. Change these first ---------- */
-:root{--bg:#f6f7fb;--card:#fff;--ink:#14162b;--mute:#6b7089;--line:#e4e6f0;--accent:#4f46e5;--accent-ink:#fff;--accent-soft:#eceafd;
---present:#15803d;--absent:#dc2626;--late:#b45309;--excused:#2563eb;--paid:#15803d;--partial:#b45309;--unpaid:#dc2626;
---r:16px;--font:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;
+/* ---------- 1. DESIGN TOKENS: moody petrol look (default) ---------- */
+:root{color-scheme:dark;
+--bg:#263F46;--bg2:#1E3339;--card:#11191C;--field:#18242A;--feature:#4B7A82;
+--ink:#ECEFEF;--mute:#A5BAB6;--line:#2D3F45;--shadow:0 10px 26px rgba(0,0,0,.22);
+--accent:#A8C5BE;--accent-ink:#11191C;--accent-soft:rgba(168,197,190,.16);--blush:#E4C3B8;
+--present:#A8C5BE;--absent:#E08F88;--late:#E4C3B8;--excused:#8FB8CC;--paid:#A8C5BE;--partial:#E4C3B8;--unpaid:#E08F88;--on-status:#11191C;
+--r:20px;--font:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;--display:'DM Serif Display',Georgia,'Times New Roman',serif;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 
-/* ---------- 2. DARK MODE TOKENS (automatic, or with data-theme="dark") ---------- */
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1020;--card:#181a30;--ink:#eef0ff;--mute:#9a9fbd;--line:#2a2d4a;--accent:#8b84ff;--accent-ink:#0f1020;--accent-soft:#25244a;--present:#4ade80;--absent:#f87171;--late:#fbbf24;--excused:#60a5fa;--paid:#4ade80;--partial:#fbbf24;--unpaid:#f87171}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1020;--card:#181a30;--ink:#eef0ff;--mute:#9a9fbd;--line:#2a2d4a;--accent:#8b84ff;--accent-ink:#0f1020;--accent-soft:#25244a;--present:#4ade80;--absent:#f87171;--late:#fbbf24;--excused:#60a5fa;--paid:#4ade80;--partial:#fbbf24;--unpaid:#f87171}
+/* ---------- 2. LIGHT "PAPER" VARIANT (same family: cream + petrol), chosen with the sun/moon switch ---------- */
+:root[data-theme="light"]{color-scheme:light;
+--bg:#E6ECEA;--bg2:#D6E1DE;--card:#F8F5F0;--field:#FFFFFF;--feature:#4B7A82;
+--ink:#1E3339;--mute:#4E666C;--line:#C9D6D3;--shadow:0 8px 22px rgba(30,51,57,.10);
+--accent:#263F46;--accent-ink:#ECEFEF;--accent-soft:rgba(38,63,70,.10);--blush:#C99B8B;
+--present:#2F7A5C;--absent:#B4524A;--late:#8E581C;--excused:#386C8F;--paid:#2F7A5C;--partial:#8E581C;--unpaid:#B4524A;--on-status:#fff}
 
 /* ---------- 3. BASE + PAGE LAYOUT: body, header, nav, headings ---------- */
 *,*::before,*::after{box-sizing:border-box}
@@ -76,7 +82,7 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
 .seg button.on[data-s=Absent]{background:var(--absent);border-color:var(--absent)}
 .seg button.on[data-s=Late]{background:var(--late);border-color:var(--late)}
 .seg button.on[data-s=Excused]{background:var(--excused);border-color:var(--excused)}
-.seg button.on{color:#fff}
+.seg button.on{color:var(--on-status)}
 
 /* ---------- 9. CHIPS + STATUS COLORS + BADGES (Paid / Partial / Unpaid too) ---------- */
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -99,7 +105,7 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
 
 /* ---------- 11. DIALOGS + TOAST (pop-ups and messages) ---------- */
 dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);width:min(440px,calc(100% - 32px));padding:22px;font-family:var(--font)}
-dialog::backdrop{background:rgba(10,10,30,.5)}
+dialog::backdrop{background:rgba(8,18,20,.62)}
 .dfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 #toast.show{opacity:1}
@@ -111,6 +117,7 @@ dialog::backdrop{background:rgba(10,10,30,.5)}
 /* ---------- 13. PRINT LAYOUT (A4 printing of records) ---------- */
 .print-only{display:none}
 @media print{
+body::after{display:none!important}
 @page{size:A4;margin:14mm}
 html,body{background:#fff!important;color:#000!important;font-size:11pt}
 header.top,.noprint,#toast,dialog,body::before{display:none!important}
@@ -213,13 +220,13 @@ dialog#guide{width:min(460px,calc(100% - 24px));max-height:calc(100vh - 24px);ma
 .switch{position:relative;order:4;width:62px;height:34px;flex:none;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--accent-soft);cursor:pointer;transition:background-color 300ms ease-in-out,border-color 300ms ease-in-out}
 .switch:hover{border-color:var(--accent)}
 .sw-ic{position:absolute;top:50%;width:16px;height:16px;margin-top:-8px;opacity:.8}
-.sw-sun{left:8px;color:#f59e0b}
+.sw-sun{left:8px;color:var(--blush)}
 .sw-moon{right:8px;color:var(--accent)}
-.sw-thumb{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(10,10,30,.35);display:flex;align-items:center;justify-content:center;transform:translateX(0);transition:transform 300ms ease-in-out}
+.sw-thumb{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#ECEFEF;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;transform:translateX(0);transition:transform 300ms ease-in-out}
 .switch[aria-checked="true"] .sw-thumb{transform:translateX(28px)}
 .sw-thumb svg{position:absolute;width:16px;height:16px;transition:opacity 300ms ease-in-out,transform 300ms ease-in-out}
-.t-sun{color:#f59e0b;opacity:1;transform:rotate(0)}
-.t-moon{color:#4f46e5;opacity:0;transform:rotate(-90deg)}
+.t-sun{color:#B9806A;opacity:1;transform:rotate(0)}
+.t-moon{color:#263F46;opacity:0;transform:rotate(-90deg)}
 .switch[aria-checked="true"] .t-sun{opacity:0;transform:rotate(90deg)}
 .switch[aria-checked="true"] .t-moon{opacity:1;transform:rotate(0)}
 /* Smooth colour change across the whole page while switching (added by JS for 400ms) */
@@ -240,3 +247,39 @@ html.theme-anim .sw-thumb svg{transition:opacity 300ms ease-in-out,transform 300
   .chip i{display:none}
 }
 @media(max-width:340px){.chip{font-size:9px}.chip b{font-size:18px}nav a{font-size:12.5px;padding:9px 4px}}
+
+/* ---------- 21. MOODY PETROL LOOK: editorial headings, textured background, tactile buttons, featured card ---------- */
+html{background:var(--bg2)}
+body{min-height:100vh;background:linear-gradient(180deg,var(--bg) 0,var(--bg) 55%,var(--bg2) 100%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+:root[data-theme="light"] body::after{filter:invert(1);opacity:.05}
+header.top,body::before{background:var(--bg2)}
+::selection{background:var(--accent);color:var(--accent-ink)}
+::placeholder{color:var(--mute);opacity:.75}
+.brand{font-family:var(--display);font-weight:400;font-size:23px;letter-spacing:.2px}
+h1,h2,.big{font-family:var(--display);font-weight:400}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.08;letter-spacing:.2px}
+h2{font-size:22px;letter-spacing:.2px}
+.big{letter-spacing:.3px}
+.card{box-shadow:var(--shadow)}
+.btn{background:var(--field);border-radius:14px}
+.btn.pri{box-shadow:0 2px 0 rgba(0,0,0,.28)}
+.btn:active{transform:translateY(1px);box-shadow:none}
+input,select,textarea{background:var(--field)}
+.seg button{background:var(--field)}
+.row{border-top-style:dashed}
+/* Featured mid-tone petrol card: key focal sections */
+.card.feature{background:var(--feature);border-color:rgba(236,239,239,.2);box-shadow:var(--shadow);
+  --ink:#fff;--mute:#fff;--line:rgba(255,255,255,.3);--field:rgba(17,25,28,.5);--accent:#ECEFEF;--accent-ink:#1E3339;--accent-soft:rgba(236,239,239,.18);color:var(--ink)}
+.card.feature .chip{background:rgba(17,25,28,.5)}
+.card.feature .prog{background:rgba(17,25,28,.3)}
+.card.feature .badge{background:rgba(17,25,28,.5)}
+@media print{body::after{display:none!important}}
+.grid2>.card{margin-bottom:0}
+.grid2{margin-bottom:14px}
+.stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;padding:18px 10px;margin-top:12px}
+.stats3 .big{font-size:38px;line-height:1.05}
+.stats3 span{display:block;font-size:12.5px;color:var(--mute);line-height:1.25;margin-top:4px}
+.big span{font-family:var(--font)}
+/* Status colours inside the featured teal card stay light so they read well in both themes */
+.card.feature{--present:#B9D6CE;--absent:#F2ADA6;--late:#EBCDC2;--excused:#A9CDE0;--paid:#B9D6CE;--partial:#EBCDC2;--unpaid:#F2ADA6;--on-status:#11191C}
