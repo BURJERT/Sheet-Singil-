@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -594,7 +594,7 @@ const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
   newFund({k}){const kind=k==='in'?'in':'out';
     if(!roster().length)return toast('Add students first. The cost is shared among them.');
-    modal(kind==='in'?'Add money to the class fund':'Withdraw from the class fund',fundForm(null,kind),kind==='in'?'Add money':'Record withdrawal',f=>{
+    modal(kind==='in'?'Donate to the class fund':'Withdraw from the class fund',fundForm(null,kind),kind==='in'?'Donate':'Record withdrawal',f=>{
       const v=fundRead(f,null);if(!v)return false;const over=kind==='out'&&v.amount>fundBal()+0.005;
       S.fund_entries.push({id:uid(),kind,...v});save('fund_entries');
       toast(over?'Recorded. The class fund is now overdrawn.':kind==='in'?'Money added':'Withdrawal recorded and shared among the students')});updateShare()},
@@ -617,7 +617,7 @@ const acts={
                 {heading:'Money in',head:['Source','Amount'],body:ins.length?ins.map(e=>[e.name,(e.amount<0?'-':'')+pp(Math.abs(e.amount))]):[['Nothing yet','']],cols:{1:{halign:'right'}}}]})},
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 29'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 30'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
