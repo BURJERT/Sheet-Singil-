@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -200,7 +200,7 @@ async function boot(){
 const $=s=>document.querySelector(s);
 const uid=()=>crypto.randomUUID();
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-const peso=n=>'₱'+Math.ceil(+n-1e-9).toLocaleString('en-PH');
+const peso=n=>'₱'+(Math.ceil(+n-1e-9)+0).toLocaleString('en-PH');
 const fmt=d=>d?new Date(d+'T00:00').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'No due date';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byName=(a,b)=>a.name.localeCompare(b.name);
@@ -402,11 +402,11 @@ history(){
 treasurer(){
   const cs=[...S.contributions].sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),act=cs.filter(c=>!isDone(c)),dn=cs.filter(isDone);
   return `<h1>Treasurer</h1><p class="sub">Choose who each contribution applies to: everyone, regular, irregular, or selected students.</p>
-  <div class="card feature"><div style="color:var(--mute);font-size:14px">Class fund balance</div><div class="big">${pesoS(fundBal())}</div><div style="color:var(--mute);font-size:14px;margin-top:2px">Money in ${peso(fundIn())} · Spent ${peso(fundOut())}${fundOwed()>0.004?' · Owed by students '+peso(fundOwed()):''}</div><div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><a class="btn" href="#fund">Class fund ledger</a></div></div>
   <div class="bar"><button class="btn pri" data-act="newC">New contribution</button><a class="btn" href="#summary">Full summary</a></div>
+  <div class="card feature"><div style="color:var(--mute);font-size:14px">Class fund balance</div><div class="big">${pesoS(fundBal())}</div><div style="color:var(--mute);font-size:14px;margin-top:2px">Money in ${peso(fundIn())} · Spent ${peso(fundOut())}${fundOwed()>0.004?' · Owed by students '+peso(fundOwed()):''}</div><div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><a class="btn" href="#fund">Class fund ledger</a></div></div>
   ${act.length?act.map(c=>{const t=cStats(c),pct=t.expected?Math.min(100,t.collected/t.expected*100):0;
    const late=c.due&&c.due<today()&&t.Paid<target(c).length;
-   return `<a class="card hero" href="#c/${c.id}" style="display:block"><h2>${esc(c.name)}</h2><div class="meta" style="color:var(--mute);font-size:14px">${esc(cMeta(c))}${late?' · <b class="Unpaid">Overdue</b>':''}</div>
+   return `<a class="card hero clickable" href="#c/${c.id}" style="display:block"><span class="go" aria-hidden="true">›</span><h2>${esc(c.name)}</h2><div class="meta" style="color:var(--mute);font-size:14px">${esc(cMeta(c))}${late?' · <b class="Unpaid">Overdue</b>':''}</div>
    <div class="prog"><i style="width:${pct}%"></i></div><div class="big">${peso(t.collected)} <span class="meta" style="font-size:15px;font-weight:600;color:var(--mute)">of ${peso(t.expected)}</span></div>
    <div class="chips" style="margin:10px 0 0"><span class="chip Paid"><i></i>Paid <b>${t.Paid}</b></span><span class="chip Partial"><i></i>Partial <b>${t.Partial}</b></span><span class="chip Unpaid"><i></i>Unpaid <b>${t.Unpaid}</b></span></div></a>`}).join(''):`<div class="card">${empty(cs.length?'All contributions are complete.':'No contributions yet. Create one to start collecting.')}</div>`}
   ${dn.length?`<h2 style="margin:28px 0 4px">Completed (${dn.length})</h2><p class="sub">Paid in full by everyone. Remove them to keep your list clean.</p>${dn.map(c=>`<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:160px"><h2>${esc(c.name)}</h2><div style="color:var(--mute);font-size:14px">${peso(cStats(c).collected)} collected · <b class="Paid">Complete</b></div></div><a class="btn sm" href="#c/${c.id}">View</a><button class="btn sm dng" data-act="delC" data-id="${c.id}">Remove</button></div>`).join('')}<button class="btn dng" data-act="delDone">Remove all completed</button>`:''}`;
@@ -617,7 +617,7 @@ const acts={
                 {heading:'Money in',head:['Source','Amount'],body:ins.length?ins.map(e=>[e.name,(e.amount<0?'-':'')+pp(Math.abs(e.amount))]):[['Nothing yet','']],cols:{1:{halign:'right'}}}]})},
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 27'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 28'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
