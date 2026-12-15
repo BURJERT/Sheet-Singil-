@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -45,27 +45,30 @@
 <script src="config.js"></script>
 <script>
 /* ---------- Data layer: all Supabase code lives here ---------- */
-const TABLES=['students','attendance','contributions','payments'];
-const COL={attendance:{savedAt:'saved_at',time:'session_time'},contributions:{appliesTo:'applies_to',studentIds:'student_ids'},payments:{contributionId:'contribution_id',studentId:'student_id'}};
-const S={students:[],attendance:[],contributions:[],payments:[]};
+const TABLES=['students','attendance','contributions','payments','fund_entries'];
+const COL={attendance:{savedAt:'saved_at',time:'session_time'},students:{fundCarry:'fund_carry'},fund_entries:{shareIds:'share_ids'},contributions:{appliesTo:'applies_to',studentIds:'student_ids'},payments:{contributionId:'contribution_id',studentId:'student_id'}};
+const S={students:[],attendance:[],contributions:[],payments:[],fund_entries:[]};
 const synced={};let sb=null,user=null,queue=Promise.resolve();
 const toDb=(k,r)=>{const o={user_id:user.id};for(const f in r){const v=r[f];o[(COL[k]||{})[f]||f]=(f==='due'&&!v)?null:v}return o};
 const fromDb=(k,r)=>{const rev=Object.fromEntries(Object.entries(COL[k]||{}).map(([a,b])=>[b,a])),o={};
   for(const f in r){if(f==='user_id'||f==='created_at')continue;o[rev[f]||f]=r[f]}
-  if('amount' in o)o.amount=+o.amount;if('due' in o)o.due=o.due||'';return o};
+  if('amount' in o)o.amount=+o.amount;if('fundCarry' in o)o.fundCarry=+o.fundCarry;if('due' in o)o.due=o.due||'';return o};
 let role=null,syncing=false,pending=0,failed=false,everSaved=false,needsReconcile=false,conflicts=[],recovering=false,pendingAcct=false;
 const CAN={admin:{att:1,tre:1,stu:1,adm:1},officer:{att:1,tre:1}};
-const NEED={students:'stu',attendance:'att',history:'att',treasurer:'tre',summary:'tre',contribution:'tre'};
+const NEED={students:'stu',attendance:'att',history:'att',treasurer:'tre',summary:'tre',contribution:'tre',fund:'tre'};
 const can=k=>!!(role&&CAN[role]&&CAN[role][k]);
 const roster=()=>S.students.filter(s=>!s.inactive);
 const ck=()=>'cm2_'+(user&&user.id);
 const stable=o=>o&&typeof o==='object'?Array.isArray(o)?'['+o.map(stable)+']':'{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+stable(o[k])).join(',')+'}':JSON.stringify(o);
 /* sig(): a stable fingerprint of a row, used to tell whether it changed */
-const sig=r=>{const o={...r};delete o.savedAt;if(o.inactive===false)delete o.inactive;if(o.irregular===false)delete o.irregular;if('marks' in o){o.subject=o.subject||'';o.scope=o.scope||'all';o.time=o.time||''}if('amount' in o&&'due' in o){if(!o.appliesTo||o.appliesTo==='class')o.appliesTo='all';if(!o.studentIds)o.studentIds=[];if(!o.kind)o.kind='once';if(o.weeks==null)o.weeks=0}if(typeof o.amount==='number')o.amount=Math.round(o.amount*100)/100;if('notes' in o&&o.notes==null)o.notes='';return stable(o)};
+const sig=r=>{const o={...r};delete o.savedAt;if(o.inactive===false)delete o.inactive;if(o.irregular===false)delete o.irregular;if(!o.fundCarry)delete o.fundCarry;else o.fundCarry=Math.round(o.fundCarry*100)/100;if('purpose' in o&&'kind' in o){o.split=o.split||'all';if(!o.shareIds)o.shareIds=[]}if('marks' in o){o.subject=o.subject||'';o.scope=o.scope||'all';o.time=o.time||''}if('amount' in o&&'due' in o){if(!o.appliesTo||o.appliesTo==='class')o.appliesTo='all';if(!o.studentIds)o.studentIds=[];if(!o.kind)o.kind='once';if(o.weeks==null)o.weeks=0;if(o.fund==null)o.fund=false}if(typeof o.amount==='number')o.amount=Math.round(o.amount*100)/100;if('notes' in o&&o.notes==null)o.notes='';return stable(o)};
 const NOTE={overwrote:'your offline edit replaced a newer change',kept:'kept a change made elsewhere instead of deleting it',dropped:'payment skipped because its student or contribution was deleted'};
 const note=(table,action,row)=>({t:Date.now(),table,action,row});
 function setSync(){const e=$('#sync');if(!e)return;
-  e.innerHTML=!navigator.onLine?'Offline · saved on this device':failed?'<span style="color:var(--absent)">Not synced</span> <button data-act="retry">Retry</button>':(pending||syncing)?'Syncing…':needsReconcile?'Waiting to sync':everSaved?'Saved':''}
+  const off=!navigator.onLine;
+  if(!off&&failed){e.title='Not synced. Tap to retry.';e.innerHTML='<button data-act="retry">Retry</button>';return}
+  const st=off?['Offline','Offline. Your changes are saved on this device.']:(pending||syncing)?['Syncing…','Syncing with the server']:needsReconcile?['Pending','Waiting to sync']:everSaved?['Saved','All changes are saved']:['',''];
+  e.title=st[1];e.textContent=st[0]}
 /* Every change is written to this device first, then sent to Supabase when possible. */
 function persist(){if(!user)return;try{const sy={};TABLES.forEach(k=>sy[k]=[...(synced[k]||new Map())]);localStorage.setItem(ck(),JSON.stringify({S,sy,role,needs:needsReconcile,conf:conflicts}))}catch(e){}}
 function readCache(){try{return JSON.parse(localStorage.getItem(ck()))}catch(e){return null}}
@@ -96,7 +99,7 @@ async function runReconcile(){
    wins and the other version is recorded in "Sync notes". Rows are matched by id, so re-syncing never duplicates. */
 async function reconcile(){
   const rem={};
-  for(const k of TABLES){const{data,error}=await sb.from(k).select('*');if(error)throw error;rem[k]=new Map(data.map(x=>fromDb(k,x)).map(r=>[r.id,r]))}
+  for(const k of TABLES){const{data,error}=await sb.from(k).select('*');if(error){if(k==='fund_entries'){rem[k]=new Map();continue}throw error}rem[k]=new Map(data.map(x=>fromDb(k,x)).map(r=>[r.id,r]))}
   const byDate=new Map([...rem.attendance.values()].map(r=>[akey(r),r]));
   S.attendance=S.attendance.map(l=>{const r=byDate.get(akey(l));
     return r&&r.id!==l.id&&!rem.attendance.has(l.id)?{...r,marks:{...r.marks,...l.marks},names:{...r.names,...l.names}}:l});
@@ -133,7 +136,7 @@ async function reconcile(){
 async function loadAll(initial){
   const res=await Promise.all(TABLES.map(k=>sb.from(k).select('*')));
   if(!initial&&(pending||needsReconcile))return;
-  res.forEach((r,i)=>{const k=TABLES[i];if(r.error)throw r.error;S[k]=r.data.map(x=>fromDb(k,x));synced[k]=new Map(S[k].map(x=>[x.id,sig(x)]))});
+  res.forEach((r,i)=>{const k=TABLES[i];if(r.error){if(k==='fund_entries'){S[k]=[];synced[k]=new Map();return}throw r.error}S[k]=r.data.map(x=>fromDb(k,x));synced[k]=new Map(S[k].map(x=>[x.id,sig(x)]))});
   needsReconcile=false;persist();
 }
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q')return;render()}
@@ -197,7 +200,7 @@ async function boot(){
 const $=s=>document.querySelector(s);
 const uid=()=>crypto.randomUUID();
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-const peso=n=>'₱'+(+n).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:2});
+const peso=n=>'₱'+Math.ceil(+n-1e-9).toLocaleString('en-PH');
 const fmt=d=>d?new Date(d+'T00:00').toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'No due date';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byName=(a,b)=>a.name.localeCompare(b.name);
@@ -232,7 +235,45 @@ function payInfo(c,sid){
   const due=dueNow(c),weeksPaid=Math.min(wkTotal(c),Math.floor(paid/c.amount+1e-9));
   return{list,paid,bal:Math.max(0,due-paid),remaining:Math.max(0,requiredTotal(c)-paid),weeksPaid,ahead:Math.max(0,weeksPaid-wkDueCount(c)),status:paid>=due&&(due>0||paid>0)?'Paid':paid>0?'Partial':'Unpaid'};
 }
-const cMeta=(c,m=peso)=>isW(c)?[m(c.amount)+' per week',wkTotal(c)+' weeks',aLabel(c),'Starts '+fmt(c.due),wkDueCount(c)>0?'Now week '+wkDueCount(c):'Not started'].join(' · '):[m(c.amount)+' per student',aLabel(c),'Due '+fmt(c.due)].join(' · ');
+const cMeta0=(c,m=peso)=>isW(c)?[m(c.amount)+' per week',wkTotal(c)+' weeks',aLabel(c),'Starts '+fmt(c.due),wkDueCount(c)>0?'Now week '+wkDueCount(c):'Not started'].join(' · '):[m(c.amount)+' per student',aLabel(c),'Due '+fmt(c.due)].join(' · ');
+const cMeta=(c,m=peso)=>cMeta0(c,m)+(c.fund?' · Class fund':'');
+/* ---------- Class fund: every student has a balance = what they paid in - their equal share of each expense ---------- */
+const pesoS=n=>(n<0?'−':'')+peso(Math.abs(n));
+const fundContribs=()=>S.contributions.filter(c=>c.fund);
+const entryIds=e=>e.shareIds&&e.shareIds.length?e.shareIds:roster().map(s=>s.id);
+const carryTotal=()=>S.students.reduce((t,s)=>t+(s.fundCarry||0),0);
+const fundIn=()=>fundContribs().reduce((t,c)=>t+cStats(c).collected,0)+S.fund_entries.filter(e=>e.kind==='in').reduce((t,e)=>t+e.amount,0)+carryTotal();
+const fundOut=()=>S.fund_entries.filter(e=>e.kind!=='in').reduce((t,e)=>t+e.amount,0);
+const fundBal=()=>fundIn()-fundOut();
+function fundLedger(){
+  const paid=new Map(),out=new Map(),inn=new Map(),fc=new Set(fundContribs().map(c=>c.id));
+  S.payments.forEach(p=>{if(fc.has(p.contributionId))paid.set(p.studentId,(paid.get(p.studentId)||0)+p.amount)});
+  S.fund_entries.forEach(e=>{const ids=entryIds(e);if(!ids.length)return;const sh=Math.ceil(e.amount/ids.length-1e-9),m=e.kind==='in'?inn:out;ids.forEach(id=>m.set(id,(m.get(id)||0)+sh))});
+  return S.students.map(s=>{const p=paid.get(s.id)||0,o=out.get(s.id)||0,i=inn.get(s.id)||0,c=s.fundCarry||0,b=p+i+c-o;return{s,paid:p,spent:o,added:i,carry:c,bal:b,debt:b<-0.004?-b:0}});
+}
+const fundDebtMap=()=>new Map(fundLedger().map(r=>[r.s.id,r.debt]));
+const fundOwed=()=>fundLedger().reduce((t,r)=>t+r.debt,0);
+function fundPick(type,picked){const r=roster();return (type==='regular'?r.filter(s=>!s.irregular):type==='irregular'?r.filter(s=>s.irregular):type==='person'?r.filter(s=>picked.includes(s.id)):r).map(s=>s.id)}
+function fundForm(e,kind){
+  const avail=fundBal()+(e&&e.kind!=='in'?e.amount:0),sp=e?e.split||'all':'all',picked=new Set(e&&e.shareIds||[]);
+  return `${kind==='in'?'':`<p style="color:var(--mute);margin:0 0 8px">Available in the class fund: <b>${pesoS(avail)}</b></p>`}<label for="fa">Amount (₱)</label><input id="fa" name="amount" type="number" min="1" step="any" required value="${e?e.amount:''}"><label for="fd">Date</label><input id="fd" name="date" type="date" value="${esc(e?e.date:today())}" required><label for="fp">${kind==='in'?'Source or reason':'What was it for?'}</label><input id="fp" name="purpose" required maxlength="120" placeholder="${kind==='in'?'e.g. Donation':'e.g. Printing, supplies, snacks'}" value="${esc(e?e.purpose:'')}" autocomplete="off">
+  <label for="fsplit">${kind==='in'?'Credit the money to':'Share the cost among'}</label><select id="fsplit" name="split">${[['all','All students (equal shares)'],['regular','Regular students only'],['irregular','Irregular students only'],['person','Selected students']].map(([v,l])=>`<option value="${v}"${sp===v?' selected':''}>${l}</option>`).join('')}</select>
+  <div id="fsp"${sp==='person'?'':' hidden'} style="max-height:160px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:6px 12px">${roster().sort(byName).map(s=>`<label style="display:flex;gap:10px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" name="fsid" value="${s.id}" style="width:auto;min-height:0"${picked.has(s.id)?' checked':''}>${esc(s.name)}</label>`).join('')}</div>
+  <p id="fshare" style="color:var(--mute);font-size:14px;margin:8px 0 0"></p>
+  <label for="fn">Notes (optional)</label><textarea id="fn" name="note">${esc(e?e.note||'':'')}</textarea>`;
+}
+function updateShare(){const f=$('#dlgForm'),el=$('#fshare');if(!f||!el||!f.elements.split)return;
+  const picked=[...f.querySelectorAll('[name=fsid]:checked')].map(x=>x.value),n=fundPick(f.elements.split.value,picked).length,amt=parseFloat(f.elements.amount.value)||0;
+  el.textContent=!n?'Pick at least one student.':amt>0?`Shared by ${n} student${n>1?'s':''}: ${peso(amt/n)} each. Anyone who hasn’t paid will owe their share.`:`Shared by ${n} student${n>1?'s':''}.`}
+function fundRead(f,e){const amount=Math.ceil(parseFloat(f.get('amount'))-1e-9),purpose=(f.get('purpose')||'').trim();if(!(amount>0)||!purpose){toast('Enter the amount and what it was for');return null}
+  const split=['all','regular','irregular','person'].includes(f.get('split'))?f.get('split'):'all';
+  const ids=e&&e.split===split&&split!=='person'&&e.shareIds&&e.shareIds.length?e.shareIds:fundPick(split,f.getAll('fsid'));
+  if(!ids.length){toast('Pick at least one student to share this');return null}
+  return{amount,purpose,date:f.get('date')||today(),note:(f.get('note')||'').trim(),split,shareIds:ids}}
+const splitText=e=>{const n=entryIds(e).length;return n?(e.kind==='in'?'Credited to ':'Split among ')+n+(n===1?' student':' students')+' · '+peso(e.amount/n)+' each':''};
+const balText=r=>r.debt>0?'Owes '+peso(r.debt):r.bal>0.004?'Credit '+peso(r.bal):'Settled';
+function fundStudentRows(){return fundLedger().filter(r=>!r.s.inactive||Math.abs(r.bal)>0.004||r.paid>0).sort((a,b)=>b.debt-a.debt||byName(a.s,b.s))}
+function fundRows(){const carry=carryTotal(),outs=S.fund_entries.filter(e=>e.kind!=='in').sort((a,b)=>b.date.localeCompare(a.date)),ins=[...fundContribs().map(c=>({name:c.name,amount:cStats(c).collected})),...S.fund_entries.filter(e=>e.kind==='in').sort((a,b)=>b.date.localeCompare(a.date)).map(e=>({name:e.purpose+' ('+fmt(e.date)+')',amount:e.amount})),...(Math.abs(carry)>0.004?[{name:'Carried over from the previous semester',amount:carry}]:[])];return{outs,ins}}
 const rowMeta=(c,i)=>isW(c)?`Paid ${peso(i.paid)} · ${i.weeksPaid} of ${wkTotal(c)} weeks paid · ${i.bal>0?'Due now '+peso(i.bal):i.ahead>0?i.ahead+' week'+(i.ahead>1?'s':'')+' ahead':'Up to date'}`:`Required ${peso(c.amount)} · Paid ${peso(i.paid)} · Balance ${peso(i.bal)}`;
 const wkCell=(c,i)=>i.weeksPaid+' of '+wkTotal(c)+(i.ahead>0?' (+'+i.ahead+' ahead)':'');
 const wkNote=(c,i,p)=>{if(!isW(c))return'';let run=0;for(const x of i.list){run+=x.amount;if(x.id===p.id)break}return ' · through week '+Math.min(wkTotal(c),Math.floor(run/c.amount+1e-9))};
@@ -255,7 +296,7 @@ const GUIDE=[
  {ico:'👋',t:'Welcome to Sheet, Singil!',p:'Your class attendance and money records in one place. Here is a one-minute tour.',li:['<b>Attendance:</b> mark who is present, absent, late or excused.','<b>Treasurer:</b> collect contributions and weekly dues, and see who has paid.','<b>Works offline:</b> changes are saved on your device and sync when the internet is back.']},
  {ico:'👥',t:'Step 1: Add your students',p:'Open <b>Students</b> from the top menu. Every other page uses this one list.',li:['Type a name and tap <b>Add student</b>, or tap <b>Bulk add</b> and paste a whole list, one name per line.','Tick <b>Irregular</b> for irregular students.','Use the <b>⋮</b> button beside a name to edit, mark irregular or archive.']},
  {ico:'✅',t:'Step 2: Take attendance',p:'Open <b>Attendance</b>.',li:['Pick the date, time and subject, then tap <b>Present, Absent, Late or Excused</b> for each student.','<b>Mark all present</b> saves time. Then tap <b>Save attendance</b>.','Use <b>Print</b> or <b>PDF</b> for a copy, and <b>History</b> to see past records.','If you leave before saving, the app asks you first.']},
- {ico:'💰',t:'Step 3: Collect payments',p:'Open <b>Treasurer</b>.',li:['Tap <b>New contribution</b>. Choose a one-time or weekly payment, and who it applies to: everyone, regular, irregular or selected students.','Open a contribution and tap <b>Record payment</b>. Students can pay several weeks ahead.','<b>Full summary</b> shows everything, with Print and PDF.']},
+ {ico:'💰',t:'Step 3: Collect payments',p:'Open <b>Treasurer</b>.',li:['Tap <b>New contribution</b>. Choose a one-time or weekly payment, and who it applies to: everyone, regular, irregular or selected students.','Open a contribution and tap <b>Record payment</b>. Students can pay several weeks ahead.','<b>Full summary</b> shows everything, with Print and PDF.','Tick <b>This money goes to the class fund</b> on a contribution. Then use <b>Withdraw</b> on the Treasurer page for small expenses. The cost is shared equally, so students who have not paid will owe their share.']},
  {ico:'⚙️',t:'Good to know',p:'A few things that help.',li:['The <b>☰ menu</b> (top right) has Backup, Restore, Start new semester and Sign out. Download a backup once in a while.','Look at the top of the page for <b>Saved</b> or <b>Offline</b> to see if your changes are safe.','Your records are private to your account. You can reopen this guide anytime from the ☰ menu.']}
 ];
 let gi=0;
@@ -361,6 +402,7 @@ history(){
 treasurer(){
   const cs=[...S.contributions].sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),act=cs.filter(c=>!isDone(c)),dn=cs.filter(isDone);
   return `<h1>Treasurer</h1><p class="sub">Choose who each contribution applies to: everyone, regular, irregular, or selected students.</p>
+  <div class="card feature"><div style="color:var(--mute);font-size:14px">Class fund balance</div><div class="big">${pesoS(fundBal())}</div><div style="color:var(--mute);font-size:14px;margin-top:2px">Money in ${peso(fundIn())} · Spent ${peso(fundOut())}${fundOwed()>0.004?' · Owed by students '+peso(fundOwed()):''}</div><div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><a class="btn" href="#fund">Class fund ledger</a></div></div>
   <div class="bar"><button class="btn pri" data-act="newC">New contribution</button><a class="btn" href="#summary">Full summary</a></div>
   ${act.length?act.map(c=>{const t=cStats(c),pct=t.expected?Math.min(100,t.collected/t.expected*100):0;
    const late=c.due&&c.due<today()&&t.Paid<target(c).length;
@@ -399,9 +441,26 @@ about(){
   <div class="card"><h2>About the project</h2><p style="${p}">${esc(ABOUT.project)}</p></div>
   <div class="card"><h2>Message to users</h2><p style="${p};border-left:4px solid var(--accent);padding-left:16px">${esc(ABOUT.message)}</p></div>`;
 },
+fund(){
+  const bal=fundBal(),owed=fundOwed(),{outs}=fundRows(),ins=S.fund_entries.filter(e=>e.kind==='in').sort((a,b)=>b.date.localeCompare(a.date)),fc=fundContribs(),carry=carryTotal(),people=fundStudentRows().filter(r=>match(r.s));
+  const row=e=>`<div class="row"><div class="nm"><div>${esc(e.purpose||'(no description)')}</div><div style="color:var(--mute);font-size:14px">${fmt(e.date)}${splitText(e)?' · '+splitText(e):''}${e.note?' · '+esc(e.note):''}</div></div><b>${e.kind==='in'?'+':'−'}${peso(e.amount)}</b><button class="dots" data-act="fundmenu" data-id="${e.id}" aria-label="Options for ${esc(e.purpose)}" aria-haspopup="menu" aria-expanded="false">${DOTS}</button></div>`;
+  const prow=r=>`<div class="row frow"><div class="nm"><div>${esc(r.s.name)}${r.s.inactive?' <span class="badge Unmarked" style="font-size:11px">Archived</span>':''}</div><div style="color:var(--mute);font-size:14px">Paid ${peso(r.paid)} · Share of spending ${peso(r.spent)}${r.carry?' · Carried '+pesoS(r.carry):''}${r.added>0.004?' · Added '+peso(r.added):''}</div></div><div class="acts">${r.debt>0?`<span class="badge Unpaid">Owes ${peso(r.debt)}</span><button class="btn sm pri" data-act="payDebt" data-id="${r.s.id}">Pay</button>`:r.bal>0.004?`<span class="badge Paid">Credit ${peso(r.bal)}</span>`:'<span class="badge Unmarked">Settled</span>'}</div></div>`;
+  return `<p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ Treasurer</a></p>
+  <h1 style="margin-top:8px">Class fund</h1><p class="sub">Each withdrawal is shared equally. A student who has not paid enough owes their share.</p>
+  <div class="card feature"><div style="color:var(--mute);font-size:14px">Balance</div><div class="big">${pesoS(bal)}</div>
+  <div class="chips money" style="margin:12px 0 0"><span class="chip Paid"><i></i>Money in <b>${peso(fundIn())}</b></span><span class="chip Late"><i></i>Spent <b>${peso(fundOut())}</b></span><span class="chip Unpaid"><i></i>Owed <b>${peso(owed)}</b></span></div>
+  ${bal<0?'<p style="margin:10px 0 0;font-weight:600">The fund is overdrawn: more was spent than collected.</p>':''}
+  <div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><button class="btn" data-act="newFund" data-k="in">Add money</button><button class="btn" data-act="printFund">Print</button><button class="btn" data-act="pdfFund">PDF</button></div></div>
+  <h2 style="margin:22px 0 4px">Who owes what</h2><p class="sub" style="margin:0 0 10px">Paid in, minus their share of what was spent.</p>${searchBar('Search students')}
+  <div class="card">${people.length?people.map(prow).join(''):empty(S.students.length?'No student matches your search.':'Add students first.')}</div>
+  <h2 style="margin:22px 0 10px">Withdrawals</h2>
+  <div class="card">${outs.length?outs.map(row).join(''):empty('No withdrawals yet. Tap Withdraw when the class spends money.')}</div>
+  <h2 style="margin:22px 0 10px">Money in</h2>
+  <div class="card">${fc.length||ins.length||Math.abs(carry)>0.004?fc.map(c=>`<div class="row"><div class="nm"><div>${esc(c.name)}</div><div style="color:var(--mute);font-size:14px">Collected from this contribution</div></div><b>+${peso(cStats(c).collected)}</b></div>`).join('')+ins.map(row).join('')+(Math.abs(carry)>0.004?`<div class="row"><div class="nm"><div>Carried over from the previous semester</div><div style="color:var(--mute);font-size:14px">Students’ balances (credits minus debts)</div></div><b>${carry<0?'−':'+'}${peso(Math.abs(carry))}</b></div>`:''):empty('Nothing yet. Edit a contribution and tick “This money goes to the class fund”.')}</div>`;
+},
 contribution(id){
   const c=S.contributions.find(x=>x.id===id);if(!c)return `<h1>Not found</h1><a class="btn" href="#treasurer">Back</a>`;
-  const t=cStats(c),list=target(c).filter(match).sort(byName);
+  const t=cStats(c),list=target(c).filter(match).sort(byName),FD=c.fund?fundDebtMap():new Map();
   return `<div class="noprint"><p style="margin:20px 0 0"><a href="#treasurer" style="color:var(--accent);font-weight:700;text-decoration:none">‹ All contributions</a></p>
   <h1 style="margin-top:8px">${esc(c.name)}</h1><p class="sub">${esc(cMeta(c))}${c.notes?'<br>'+esc(c.notes):''}</p>
   <div class="card feature"><div class="big">${peso(t.collected)} <span style="font-size:15px;font-weight:600;color:var(--mute)">collected of ${peso(t.expected)}</span></div>
@@ -409,7 +468,7 @@ contribution(id){
   <div class="acts" style="margin-top:14px"><button class="btn sm pri" data-act="print">Print records</button><button class="btn sm" data-act="pdfC" data-id="${c.id}">Download PDF</button><button class="btn sm" data-act="editC" data-id="${c.id}">Edit</button><button class="btn sm dng" data-act="delC" data-id="${c.id}">Delete contribution</button></div></div>
   ${searchBar('Search students')}
   <div class="card">${list.length?list.map(s=>{const i=payInfo(c,s.id),o=ui.open[c.id+s.id];
-   return `<div class="row" style="align-items:flex-start"><div class="nm"><div>${esc(s.name)}</div><div class="meta">${esc(rowMeta(c,i))}</div></div>
+   return `<div class="row" style="align-items:flex-start"><div class="nm"><div>${esc(s.name)}</div><div class="meta">${esc(rowMeta(c,i))}</div>${(FD.get(s.id)||0)>0.004?`<div style="color:var(--absent);font-size:14px;font-weight:600">Owes ${peso(FD.get(s.id))} for class expenses</div>`:''}</div>
    <span class="badge ${i.status}">${i.status}</span>
    <div class="acts"><button class="btn sm pri" data-act="pay" data-c="${c.id}" data-id="${s.id}">Record payment</button><button class="btn sm" data-act="toggle" data-id="${c.id+s.id}">History (${i.list.length})</button></div>
    ${o?`<div style="width:100%">${i.list.length?i.list.map(p=>`<div class="pay"><span>${fmt(p.date)}${esc(wkNote(c,i,p))}</span><b>${peso(p.amount)}</b><button class="btn sm" data-act="editPay" data-id="${p.id}">Edit</button><button class="btn sm dng" data-act="delPay" data-id="${p.id}">Delete</button></div>`).join(''):'<div class="meta" style="padding:8px 0">No payments yet.</div>'}</div>`:''}</div>`}).join(''):empty(S.students.length?'No student matches your search.':'Add students first, then payments will appear here.')}</div></div>${printSheet(c,t)}`;
@@ -447,11 +506,11 @@ function bulkPreview(txt){
   $('#dlgOk').textContent=fresh.length?`Add ${fresh.length} student${fresh.length>1?'s':''}`:'Add students'}
 
 /* ---------- Print + PDF ---------- */
-const pp=n=>'PHP '+(+n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pp=n=>'PHP '+Math.ceil(+n-1e-9).toLocaleString('en-PH');
 function printDoc(html){
   const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   const d=f.contentWindow.document;d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title>Print</title><style>@page{size:A4;margin:14mm}body{font:11pt/1.4 system-ui,Arial,sans-serif;color:#000}h1{font-size:18pt;margin:0 0 2mm}p{margin:0 0 2mm;color:#333}table{width:100%;border-collapse:collapse;margin-top:5mm}th,td{border:1px solid #999;padding:2mm 3mm;text-align:left;font-size:10.5pt}th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}.sum td{width:20%;font-size:9pt;color:#333}.sum b{display:block;font-size:13pt;color:#000}</style></head><body>'+html+'</body></html>');d.close();
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title>Print</title><style>@page{size:A4;margin:14mm}body{font:11pt/1.4 system-ui,Arial,sans-serif;color:#000}h1{font-size:18pt;margin:0 0 2mm}p{margin:0 0 2mm;color:#333}table{width:100%;border-collapse:collapse;margin-top:5mm}th,td{border:1px solid #999;padding:2mm 3mm;text-align:left;font-size:10.5pt}th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}.sum td{width:20%;font-size:9pt;color:#333}.sum b{display:block;font-size:13pt;color:#000}.r{text-align:right}h2{font-size:13pt;margin:7mm 0 0}</style></head><body>'+html+'</body></html>');d.close();
   f.contentWindow.onafterprint=()=>f.remove();setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print()},300);setTimeout(()=>f.remove(),120000);
 }
 function pdfFile(name,o){
@@ -503,7 +562,7 @@ function render(){
   if(recovering||!user){$('#app').innerHTML=views.login();$('#nav').innerHTML='';return}
   let[v,arg]=route();if(NEED[v]&&!can(NEED[v]))v='home';
   $('#app').innerHTML=views[v](arg);
-  const sec={home:'home',students:'students',attendance:'attendance',history:'attendance',treasurer:'treasurer',contribution:'treasurer',summary:'treasurer',about:'about'}[v];
+  const sec={home:'home',students:'students',attendance:'attendance',history:'attendance',treasurer:'treasurer',contribution:'treasurer',summary:'treasurer',fund:'treasurer',about:'about'}[v];
   $('#nav').innerHTML=[['home','Home'],['students','Students','stu'],['attendance','Attendance','att'],['treasurer','Treasurer','tre']].filter(x=>!x[2]||can(x[2])).map(([k,l])=>`<a href="#${k}" class="${k===sec?'on':''}">${l}</a>`).join('');
   setSync();
   if(keep){const q=$('#q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
@@ -516,40 +575,65 @@ window.addEventListener('hashchange',()=>{
 
 /* ---------- Actions ---------- */
 function cForm(c){const a=c?(c.appliesTo==='class'?'all':c.appliesTo||'all'):'all',ids=new Set((c&&c.studentIds)||[]),wk=!!(c&&isW(c));
-  return `<label for="cn">Contribution name</label><input id="cn" name="name" required placeholder="e.g. Field trip fee" value="${esc(c?c.name:'')}"><label for="ck">Payment type</label><select id="ck" name="kind"><option value="once"${wk?'':' selected'}>One-time payment</option><option value="weekly"${wk?' selected':''}>Regular (weekly) payment</option></select><div id="wkrow"${wk?'':' hidden'}><label for="cw">Number of weeks</label><input id="cw" name="weeks" type="number" min="1" max="60" step="1" value="${wk?c.weeks:18}"><p style="color:var(--mute);font-size:13px;margin:8px 0 0">Each student pays the amount every week, and can pay several weeks ahead when you record a payment.</p></div><label for="ca" id="al">${wk?'Amount per week per student (₱)':'Required amount per student (₱)'}</label><input id="ca" name="amount" type="number" min="0.01" step="0.01" required value="${c?c.amount:''}"><label for="cd" id="dl">${wk?'First due date (week 1)':'Due date'}</label><input id="cd" name="due" type="date" value="${esc(c?c.due||'':'')}"><label for="ap">Applies to</label><select id="ap" name="applies">${[['all','All students'],['regular','Regular students only'],['irregular','Irregular students only'],['person','Selected students (per person)']].map(([v,l])=>`<option value="${v}"${a===v?' selected':''}>${l}</option>`).join('')}</select>
+  return `<label for="cn">Contribution name</label><input id="cn" name="name" required placeholder="e.g. Field trip fee" value="${esc(c?c.name:'')}"><label for="ck">Payment type</label><select id="ck" name="kind"><option value="once"${wk?'':' selected'}>One-time payment</option><option value="weekly"${wk?' selected':''}>Regular (weekly) payment</option></select><div id="wkrow"${wk?'':' hidden'}><label for="cw">Number of weeks</label><input id="cw" name="weeks" type="number" min="1" max="60" step="1" value="${wk?c.weeks:18}"><p style="color:var(--mute);font-size:13px;margin:8px 0 0">Each student pays the amount every week, and can pay several weeks ahead when you record a payment.</p></div><label for="ca" id="al">${wk?'Amount per week per student (₱)':'Required amount per student (₱)'}</label><input id="ca" name="amount" type="number" min="1" step="any" required value="${c?c.amount:''}"><label for="cd" id="dl">${wk?'First due date (week 1)':'Due date'}</label><input id="cd" name="due" type="date" value="${esc(c?c.due||'':'')}"><label for="ap">Applies to</label><select id="ap" name="applies">${[['all','All students'],['regular','Regular students only'],['irregular','Irregular students only'],['person','Selected students (per person)']].map(([v,l])=>`<option value="${v}"${a===v?' selected':''}>${l}</option>`).join('')}</select>
   <div id="pp" style="max-height:180px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:6px 12px"${a==='person'?'':' hidden'}>${roster().sort(byName).map(s=>`<label style="display:flex;gap:10px;align-items:center;font-weight:600;margin:6px 0"><input type="checkbox" name="sid" value="${s.id}" style="width:auto;min-height:0"${ids.has(s.id)?' checked':''}>${esc(s.name)}${s.irregular?' <span style="color:var(--mute);font-weight:500">(irregular)</span>':''}</label>`).join('')||'<p>No students yet.</p>'}</div>
-  <label for="cx">Notes (optional)</label><textarea id="cx" name="notes">${esc(c?c.notes:'')}</textarea>`}
-function cRead(f){const name=f.get('name').trim(),amount=parseFloat(f.get('amount')),applies=f.get('applies'),ids=f.getAll('sid');
+  <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:14px"><input type="checkbox" name="fund" style="width:auto;min-height:0"${c&&c.fund?' checked':''}> This money goes to the class fund (it can be withdrawn for class expenses)</label><label for="cx">Notes (optional)</label><textarea id="cx" name="notes">${esc(c?c.notes:'')}</textarea>`}
+function cRead(f){const name=f.get('name').trim(),amount=Math.ceil(parseFloat(f.get('amount'))-1e-9),applies=f.get('applies'),ids=f.getAll('sid');
   if(!name||!(amount>0))return null;
   if(applies==='person'&&!ids.length){toast('Pick at least one student');return null}
   const kind=f.get('kind')==='weekly'?'weekly':'once';let weeks=0;
   if(kind==='weekly'){weeks=parseInt(f.get('weeks'),10);if(!(weeks>=1&&weeks<=60)){toast('Enter the number of weeks (1 to 60)');return null}}
-  return{name,amount,due:f.get('due')||(kind==='weekly'?today():''),notes:f.get('notes').trim(),appliesTo:applies,studentIds:applies==='person'?ids:[],kind,weeks}}
+  return{name,amount,due:f.get('due')||(kind==='weekly'?today():''),notes:f.get('notes').trim(),appliesTo:applies,studentIds:applies==='person'?ids:[],kind,weeks,fund:!!f.get('fund')}}
 const nameForm=(v='')=>`<label for="n">Student name</label><input id="n" name="name" value="${esc(v)}" required autocomplete="off">`;
-const dateAmt=(a,d)=>`<label for="a">Amount (₱)</label><input id="a" name="amount" type="number" min="0.01" step="0.01" value="${a}" required><label for="d">Date</label><input id="d" name="date" type="date" value="${d}" required>`;
+const dateAmt=(a,d)=>`<label for="a">Amount (₱)</label><input id="a" name="amount" type="number" min="1" step="any" value="${a}" required><label for="d">Date</label><input id="d" name="date" type="date" value="${d}" required>`;
 const lm=(t,type)=>{const e=$('#lm');if(e){e.textContent=t;e.style.color=type==='ok'?'var(--present)':type==='info'?'var(--mute)':'var(--absent)'}};
 const authMsg=e=>{const m=e.message||'';return /confirm/i.test(m)?'Email not confirmed. Open the confirmation link we emailed you, then sign in.':/invalid login/i.test(m)?'Wrong email or password.':/already registered/i.test(m)?'An account with this email already exists. Try signing in.':/rate limit|too many|seconds/i.test(m)?'Too many attempts. Please wait a minute and try again.':m};
 const vMail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const vPass=p=>p.length<8?'Password must be at least 8 characters.':!/[A-Za-z]/.test(p)||!/\d/.test(p)?'Password needs at least one letter and one number.':'';
 const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
+  newFund({k}){const kind=k==='in'?'in':'out';
+    if(!roster().length)return toast('Add students first. The cost is shared among them.');
+    modal(kind==='in'?'Add money to the class fund':'Withdraw from the class fund',fundForm(null,kind),kind==='in'?'Add money':'Record withdrawal',f=>{
+      const v=fundRead(f,null);if(!v)return false;const over=kind==='out'&&v.amount>fundBal()+0.005;
+      S.fund_entries.push({id:uid(),kind,...v});save('fund_entries');
+      toast(over?'Recorded. The class fund is now overdrawn.':kind==='in'?'Money added':'Withdrawal recorded and shared among the students')});updateShare()},
+  editFund({id}){const e=S.fund_entries.find(x=>x.id===id);if(!e)return;const kind=e.kind==='in'?'in':'out';
+    modal(kind==='in'?'Edit money in':'Edit withdrawal',fundForm(e,kind),'Save changes',f=>{const v=fundRead(f,e);if(!v)return false;Object.assign(e,v);save('fund_entries');toast('Updated')});updateShare()},
+  delFund({id}){const e=S.fund_entries.find(x=>x.id===id);if(!e)return;
+    confirmBox(e.kind==='in'?'Delete this entry?':'Delete this withdrawal?',`${esc(e.purpose)} · ${peso(e.amount)} will be removed from the class fund records and from every student’s share.`,'Delete',()=>{S.fund_entries=S.fund_entries.filter(x=>x.id!==id);save('fund_entries')})},
+  fundmenu(d,b){const e=S.fund_entries.find(x=>x.id===d.id);if(!e)return;openMenu(b,[{act:'editFund',id:e.id,label:'Edit'},{act:'delFund',id:e.id,label:'Delete',cls:'dng'}])},
+  payDebt({id}){const fc=fundContribs();if(!fc.length)return toast('Tick “class fund” on a contribution first');
+    const c=fc.find(x=>!isDone(x))||fc[0];acts.pay({c:c.id,id,amt:String(Math.ceil((fundDebtMap().get(id)||0)*100)/100)})},
+  printFund(){const{outs,ins}=fundRows(),people=fundStudentRows();
+    printDoc(`<h1>Class fund ledger</h1><p>${esc([sec(),ABOUT.site,'Printed '+fmt(today())].filter(Boolean).join(' · '))}</p><table class="sum"><tr><td>Money in<b>${peso(fundIn())}</b></td><td>Spent<b>${peso(fundOut())}</b></td><td>Balance<b>${pesoS(fundBal())}</b></td><td>Owed by students<b>${peso(fundOwed())}</b></td></tr></table>
+    <h2>Student balances</h2><table><thead><tr><th>Student</th><th class="r">Paid</th><th class="r">Share of spending</th><th class="r">Balance</th></tr></thead><tbody>${people.length?people.map(r=>`<tr><td>${esc(r.s.name)}</td><td class="r">${peso(r.paid)}</td><td class="r">${peso(r.spent)}</td><td class="r">${esc(balText(r))}</td></tr>`).join(''):'<tr><td colspan="4">No students yet.</td></tr>'}</tbody></table>
+    <h2>Withdrawals</h2><table><thead><tr><th>Date</th><th>Purpose</th><th class="r">Students</th><th class="r">Each</th><th class="r">Amount</th></tr></thead><tbody>${outs.length?outs.map(e=>{const n=entryIds(e).length||1;return `<tr><td>${esc(fmt(e.date))}</td><td>${esc(e.purpose)}${e.note?' ('+esc(e.note)+')':''}</td><td class="r">${n}</td><td class="r">${peso(e.amount/n)}</td><td class="r">${peso(e.amount)}</td></tr>`}).join(''):'<tr><td colspan="5">No withdrawals yet.</td></tr>'}</tbody></table>
+    <h2>Money in</h2><table><thead><tr><th>Source</th><th class="r">Amount</th></tr></thead><tbody>${ins.length?ins.map(e=>`<tr><td>${esc(e.name)}</td><td class="r">${pesoS(e.amount)}</td></tr>`).join(''):'<tr><td colspan="2">Nothing yet.</td></tr>'}</tbody></table>`)},
+  pdfFund(){const{outs,ins}=fundRows(),people=fundStudentRows();
+    pdfFile('class-fund-ledger-'+today()+'.pdf',{title:'Class fund ledger',sub:[[sec(),ABOUT.site,'Printed '+fmt(today())].filter(Boolean).join(' · ')],stats:[['Money in',pp(fundIn())],['Spent',pp(fundOut())],['Balance',(fundBal()<0?'-':'')+pp(Math.abs(fundBal()))],['Owed by students',pp(fundOwed())]],
+      sections:[{heading:'Student balances',head:['Student','Paid','Share of spending','Balance'],body:people.length?people.map(r=>[r.s.name,pp(r.paid),pp(r.spent),balText(r).replace('₱','PHP ')]):[['No students yet','','','']],cols:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}},
+                {heading:'Withdrawals',head:['Date','Purpose','Students','Each','Amount'],body:outs.length?outs.map(e=>{const n=entryIds(e).length||1;return [fmt(e.date),e.purpose+(e.note?' ('+e.note+')':''),n,pp(e.amount/n),pp(e.amount)]}):[['','No withdrawals yet','','','']],cols:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}},
+                {heading:'Money in',head:['Source','Amount'],body:ins.length?ins.map(e=>[e.name,(e.amount<0?'-':'')+pp(Math.abs(e.amount))]):[['Nothing yet','']],cols:{1:{halign:'right'}}}]})},
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 24'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 27'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
   restore(){$('#rf').click()},
   retry(){failed=false;needsReconcile=true;persist();setSync();syncSoon();toast('Syncing…')},
-  backup(){const b=new Blob([JSON.stringify({exported:today(),students:S.students,attendance:S.attendance,contributions:S.contributions,payments:S.payments},null,2)],{type:'application/json'});
+  backup(){const b=new Blob([JSON.stringify({exported:today(),students:S.students,attendance:S.attendance,contributions:S.contributions,payments:S.payments,fund_entries:S.fund_entries},null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sheet-singil-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
-  newSem(){modal('Start a new semester',`<p style="margin:0 0 12px">This permanently removes all <b>attendance records, contributions and payments</b>.</p>
+  newSem(){modal('Start a new semester',`<p style="margin:0 0 12px">This permanently removes all <b>attendance records, contributions, payments and class fund records</b>.</p>
     <button type="button" class="btn sm" data-act="backup">Download a backup first</button>
     <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:16px"><input type="checkbox" name="wipe" style="width:auto;min-height:0"> Also remove all students</label>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" name="keepfund" checked style="width:auto;min-height:0"> Carry each student’s class fund balance (credit or debt) over</label>
     <label for="sw">Type START to confirm</label><input id="sw" name="word" autocomplete="off" placeholder="START">`,'Start new semester',f=>{
     if((f.get('word')||'').trim().toUpperCase()!=='START'){toast('Type START to confirm');return false}
-    S.payments=[];S.contributions=[];S.attendance=[];if(f.get('wipe'))S.students=[];
-    ['payments','contributions','attendance','students'].forEach(save);ui.marks={};ui.open={};ui.fc='all';ui.fs='all';toast('Ready for a new semester')})},
+    const keep=!!f.get('keepfund'),led=fundLedger();S.payments=[];S.contributions=[];S.attendance=[];S.fund_entries=[];
+    if(f.get('wipe'))S.students=[];else S.students.forEach(st=>{const r=led.find(x=>x.s.id===st.id);st.fundCarry=keep&&r?Math.round(r.bal*100)/100:0});
+    ['payments','contributions','attendance','students','fund_entries'].forEach(save);ui.marks={};ui.open={};ui.fc='all';ui.fs='all';toast('Ready for a new semester')})},
   delDone(){const ids=new Set(S.contributions.filter(isDone).map(c=>c.id));
     confirmBox('Remove completed contributions?',`${ids.size} fully paid contribution${ids.size===1?'':'s'} and their payments will be removed. Print or back up first if you need a copy.`,'Remove all',()=>{
       S.contributions=S.contributions.filter(c=>!ids.has(c.id));S.payments=S.payments.filter(p=>!ids.has(p.contributionId));save('payments');save('contributions')})},
@@ -626,16 +710,18 @@ const acts={
     S.contributions.push(c);save('contributions');toast('Contribution created');location.hash='c/'+c.id;return true})},
   editC({id}){const c=S.contributions.find(x=>x.id===id);modal('Edit contribution',cForm(c),'Save changes',f=>{const v=cRead(f);if(!v)return false;Object.assign(c,v);save('contributions');toast('Contribution updated')})},
   delC({id}){confirmBox('Delete contribution?','All payments recorded for it will also be deleted.','Delete',()=>{S.contributions=S.contributions.filter(c=>c.id!==id);S.payments=S.payments.filter(p=>p.contributionId!==id);save('contributions');save('payments');location.hash='treasurer'})},
-  pay({c,id}){const con=S.contributions.find(x=>x.id===c),s=S.students.find(x=>x.id===id),i=payInfo(con,id),w=isW(con);
-    const opts=w?[['Amount due now',i.bal],['1 week',con.amount],['2 weeks',con.amount*2],['4 weeks',con.amount*4],['Rest of the term',i.remaining]].filter(([l,v],n,a)=>v>0&&v<=i.remaining+0.005&&a.findIndex(x=>x[1]===v)===n):[];
-    const info=w?`<p style="color:var(--mute);margin:0 0 8px">${esc(rowMeta(con,i))}</p>`:`<p class="meta" style="color:var(--mute)">Balance: ${peso(i.bal)}</p>`;
-    const quick=opts.length?`<label for="pq">Quick amount (pay ahead if you like)</label><select id="pq"><option value="">Custom amount</option>${opts.map(([l,v])=>`<option value="${v}">${l} (${peso(v)})</option>`).join('')}</select>`:'';
-    modal('Payment · '+s.name,info+quick+dateAmt(w?(i.bal||con.amount):(i.bal||''),today()),'Save payment',f=>{
-      const amount=parseFloat(f.get('amount'));if(!(amount>0))return false;
+  pay({c,id,amt}){const con=S.contributions.find(x=>x.id===c),s=S.students.find(x=>x.id===id),i=payInfo(con,id),w=isW(con);
+    const debt=con.fund?(fundDebtMap().get(id)||0):0;
+    const opts=(w?[['Amount due now',i.bal],['1 week',con.amount],['2 weeks',con.amount*2],['4 weeks',con.amount*4],['Rest of the term',i.remaining]].filter(([l,v],n,a)=>v>0&&v<=i.remaining+0.005&&a.findIndex(x=>x[1]===v)===n):[]);
+    if(debt>0.004)opts.unshift(['Owed for class expenses',Math.ceil(debt*100)/100]);
+    const info=(w?`<p style="color:var(--mute);margin:0 0 8px">${esc(rowMeta(con,i))}</p>`:`<p class="meta" style="color:var(--mute)">Balance: ${peso(i.bal)}</p>`)+(debt>0.004?`<p style="color:var(--absent);font-weight:600;margin:0 0 8px">Owes ${peso(debt)} for class expenses</p>`:'');
+    const quick=opts.length?`<label for="pq">Quick amount${w?' (pay ahead if you like)':''}</label><select id="pq"><option value="">Custom amount</option>${opts.map(([l,v])=>`<option value="${v}">${l} (${peso(v)})</option>`).join('')}</select>`:'';
+    modal('Payment · '+s.name,info+quick+dateAmt(amt?+amt:(w?(i.bal||con.amount):(i.bal||'')),today()),'Save payment',f=>{
+      const amount=Math.ceil(parseFloat(f.get('amount'))-1e-9);if(!(amount>0))return false;
       const cap=payCap(con,id,amount);if(cap){toast(cap);return false}
       S.payments.push({id:uid(),contributionId:c,studentId:id,amount,date:f.get('date')});save('payments');toast(isDone(con)?'Payment recorded. This contribution is now complete!':'Payment recorded')})},
   editPay({id}){const p=S.payments.find(x=>x.id===id);modal('Edit payment',dateAmt(p.amount,p.date),'Save changes',f=>{
-    const amount=parseFloat(f.get('amount'));if(!(amount>0))return false;const cap=payCap(S.contributions.find(x=>x.id===p.contributionId),p.studentId,amount,p.id);if(cap){toast(cap);return false}p.amount=amount;p.date=f.get('date');save('payments');toast('Payment updated')})},
+    const amount=Math.ceil(parseFloat(f.get('amount'))-1e-9);if(!(amount>0))return false;const cap=payCap(S.contributions.find(x=>x.id===p.contributionId),p.studentId,amount,p.id);if(cap){toast(cap);return false}p.amount=amount;p.date=f.get('date');save('payments');toast('Payment updated')})},
   delPay({id}){confirmBox('Delete payment?','This payment will be removed from the history.','Delete',()=>{S.payments=S.payments.filter(p=>p.id!==id);save('payments')})}
 };
 document.addEventListener('click',e=>{
@@ -653,6 +739,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='ap')$('#pp').hidden=e.target.value!=='person';
   if(e.target.id==='ck'){const w=e.target.value==='weekly';$('#wkrow').hidden=!w;$('#al').textContent=w?'Amount per week per student (₱)':'Required amount per student (₱)';$('#dl').textContent=w?'First due date (week 1)':'Due date'}
   if(e.target.id==='pq'&&e.target.value)$('#a').value=e.target.value;
+  if(e.target.id==='fsplit'){const p=$('#fsp');if(p)p.hidden=e.target.value!=='person'}
+  if(e.target.id==='fa'||e.target.id==='fsplit'||e.target.name==='fsid')updateShare();
   if(e.target.id==='sj')ui.subject=e.target.value;
   if(e.target.id==='tm')ui.time=e.target.value;
   if(e.target.id==='sc'){ui.scope=e.target.value;render()}
@@ -668,8 +756,8 @@ document.addEventListener('submit',e=>{
 function restoreData(d){
   const sid=new Set(d.students.map(x=>x.id)),cid=new Set(d.contributions.map(x=>x.id));
   S.students=d.students;S.contributions=d.contributions;S.attendance=d.attendance;
-  S.payments=d.payments.filter(p=>sid.has(p.studentId)&&cid.has(p.contributionId));
-  ['students','contributions','payments','attendance'].forEach(save);ui.marks={};loadDraft();toast('Backup restored');
+  S.payments=d.payments.filter(p=>sid.has(p.studentId)&&cid.has(p.contributionId));S.fund_entries=Array.isArray(d.fund_entries)?d.fund_entries:[];
+  ['students','contributions','payments','attendance','fund_entries'].forEach(save);ui.marks={};loadDraft();toast('Backup restored');
 }
 $('#rf').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;

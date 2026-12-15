@@ -5,7 +5,7 @@
      5 Buttons         6 Forms         7 List rows       8 Attendance buttons
      9 Chips + status colors + badges  10 Progress + small bits
      11 Dialogs + toast  12 Phone layout  13 Print  14 Summary tables
-     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch  20 Compact phone layout  21 Moody petrol look
+     15 Sync status + text links  16 Menus (burger + 3-dot)  17 Attendance page  18 First-time guide  19 Dark/light switch  20 Compact phone layout  21 Moody petrol look  22 Header fit  23 Class fund
    Colors that carry meaning: --present --absent --late --excused (attendance)
                               --paid --partial --unpaid (payments)
    Quick restyle: change the variables in sections 1 and 2 only.
@@ -284,3 +284,16 @@ input,select,textarea{background:var(--field)}
 .big span{font-family:var(--font)}
 /* Status colours inside the featured teal card stay light so they read well in both themes */
 .card.feature{--present:#B9D6CE;--absent:#F2ADA6;--late:#EBCDC2;--excused:#A9CDE0;--paid:#B9D6CE;--partial:#EBCDC2;--unpaid:#F2ADA6;--on-status:#11191C}
+
+/* ---------- 22. HEADER FIT: the menu button always stays on the first row, even with a sync label ---------- */
+#sync{flex:none;white-space:nowrap;font-size:12.5px}
+#sync button{padding:6px 4px}
+@media(max-width:640px){
+  .brand{flex:1 1 0;min-width:0;margin-right:0;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:340px){.brand{font-size:16px}header .wrap{gap:8px 6px}#sync{font-size:11px}}
+
+/* ---------- 23. CLASS FUND ---------- */
+@media(max-width:640px){.chips.money .chip b{font-size:15px}}
+.frow .nm{min-width:110px}
+.frow .acts{flex:none;flex-wrap:nowrap;align-items:center}
