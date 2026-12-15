@@ -14,9 +14,13 @@ Static site (HTML/CSS/JS) + Supabase. No build step. Works offline after one onl
 - schema.sql – first-time database setup (run once)
 - upgrade.sql – archived students and private-section rules (run once, safe to re-run)
 - upgrade-v2.sql – irregular students, contribution targets, attendance subjects (run once, safe to re-run)
+- upgrade-v3.sql – attendance time (run once, safe to re-run)
+- upgrade-v4.sql – weekly (regular) payments (run once, safe to re-run)
+- upgrade-v5.sql – class fund and withdrawals (run once, safe to re-run)
+- upgrade-v6.sql – shared withdrawals and student balances (run once, safe to re-run)
 
 ## Setup
-1. Supabase: SQL Editor > run `schema.sql` (first time only), then `upgrade.sql`, then `upgrade-v2.sql`.
+1. Supabase: SQL Editor > run `schema.sql` (first time only), then `upgrade.sql`, then `upgrade-v2.sql`, then `upgrade-v3.sql`, then `upgrade-v4.sql`, then `upgrade-v5.sql`, then `upgrade-v6.sql`.
 2. Put your Project URL and publishable key in `config.js`.
 3. Authentication > URL Configuration: set Site URL to your Vercel address and add it under Redirect URLs
    (needed for the confirmation and password reset emails).
