@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -594,7 +594,7 @@ const OFFMSG=a=>'You’re offline. Connect to the internet to '+a+'.';
 const acts={
   newFund({k}){const kind=k==='in'?'in':'out';
     if(!roster().length)return toast('Add students first. The cost is shared among them.');
-    modal(kind==='in'?'Add money to the class fund':'Withdraw from the class fund',fundForm(null,kind),kind==='in'?'Add money':'Record withdrawal',f=>{
+    modal(kind==='in'?'Donate to the class fund':'Withdraw from the class fund',fundForm(null,kind),kind==='in'?'Donate':'Record withdrawal',f=>{
       const v=fundRead(f,null);if(!v)return false;const over=kind==='out'&&v.amount>fundBal()+0.005;
       S.fund_entries.push({id:uid(),kind,...v});save('fund_entries');
       toast(over?'Recorded. The class fund is now overdrawn.':kind==='in'?'Money added':'Withdrawal recorded and shared among the students')});updateShare()},
@@ -617,7 +617,7 @@ const acts={
                 {heading:'Money in',head:['Source','Amount'],body:ins.length?ins.map(e=>[e.name,(e.amount<0?'-':'')+pp(Math.abs(e.amount))]):[['Nothing yet','']],cols:{1:{halign:'right'}}}]})},
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 29'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 31'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
@@ -773,7 +773,7 @@ window.addEventListener('offline',setSync);
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
   /* When a new version is installed, reload once so you never keep seeing the old one. */
   const had=!!navigator.serviceWorker.controller;let reloaded=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded&&!document.querySelector('dialog[open]')){reloaded=true;location.reload()}});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;showUpdate()}});
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 /* ---------- Dark / light mode switch ---------- */
@@ -785,7 +785,28 @@ function toggleTheme(){const h=document.documentElement,next=effTheme()==='dark'
   clearTimeout(toggleTheme.t);toggleTheme.t=setTimeout(()=>h.classList.remove('theme-anim'),400)}
 $('#theme').addEventListener('click',toggleTheme);
 syncTheme();
+/* ---------- Update pop-up and "What's new" ---------- */
+let updateShown=false;
+async function getVersion(){try{const r=await fetch('version.json',{cache:'no-store'});if(!r.ok)return null;return await r.json()}catch(e){return null}}
+function showUpdate(){
+  if(updateShown)return;updateShown=true;
+  getVersion().then(v=>{const notes=v&&v.notes?v.notes:[];
+    const body=`<p style="margin:0 0 10px">A new version of ${esc(ABOUT.site)} is ready${v?' (version '+v.version+')':''}. Reload to use it.</p>`+(notes.length?`<p style="margin:0 0 6px;font-weight:700">What’s new</p><ul style="margin:0;padding-left:20px">${notes.map(n=>`<li style="margin:4px 0">${esc(n)}</li>`).join('')}</ul>`:'');
+    modal('Update available',body,'Reload now',()=>{location.reload()});
+  });
+}
+async function checkWhatsNew(){
+  const v=await getVersion();if(!v)return;
+  let seen=null;try{seen=localStorage.getItem('cm_seen_version')}catch(e){}
+  if(seen===String(v.version))return;
+  try{localStorage.setItem('cm_seen_version',String(v.version))}catch(e){}
+  if(seen===null)return;               // first ever visit: just remember the version
+  const body=`<p style="margin:0 0 6px;font-weight:700">Version ${v.version}</p><ul style="margin:0;padding-left:20px">${(v.notes||[]).map(n=>`<li style="margin:4px 0">${esc(n)}</li>`).join('')}</ul>`;
+  const go=()=>{if(!document.querySelector('dialog[open]'))modal('What’s new',body,'Got it',()=>{});else setTimeout(go,1500)};
+  setTimeout(go,1200);
+}
 boot();
+checkWhatsNew();
 </script>
 </body>
 </html>
