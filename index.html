@@ -450,7 +450,7 @@ fund(){
   <div class="card feature"><div style="color:var(--mute);font-size:14px">Balance</div><div class="big">${pesoS(bal)}</div>
   <div class="chips money" style="margin:12px 0 0"><span class="chip Paid"><i></i>Money in <b>${peso(fundIn())}</b></span><span class="chip Late"><i></i>Spent <b>${peso(fundOut())}</b></span><span class="chip Unpaid"><i></i>Owed <b>${peso(owed)}</b></span></div>
   ${bal<0?'<p style="margin:10px 0 0;font-weight:600">The fund is overdrawn: more was spent than collected.</p>':''}
-  <div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><button class="btn" data-act="newFund" data-k="in">Add money</button><button class="btn" data-act="printFund">Print</button><button class="btn" data-act="pdfFund">PDF</button></div></div>
+  <div class="acts" style="margin-top:14px"><button class="btn pri" data-act="newFund" data-k="out">Withdraw</button><button class="btn" data-act="newFund" data-k="in">Donate?</button><button class="btn" data-act="printFund">Print</button><button class="btn" data-act="pdfFund">PDF</button></div></div>
   <h2 style="margin:22px 0 4px">Who owes what</h2><p class="sub" style="margin:0 0 10px">Paid in, minus their share of what was spent.</p>${searchBar('Search students')}
   <div class="card">${people.length?people.map(prow).join(''):empty(S.students.length?'No student matches your search.':'Add students first.')}</div>
   <h2 style="margin:22px 0 10px">Withdrawals</h2>
