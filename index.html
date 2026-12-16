@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E3339">
 <script>try{var t=localStorage.getItem("cm_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -506,7 +506,7 @@ function bulkPreview(txt){
   $('#dlgOk').textContent=fresh.length?`Add ${fresh.length} student${fresh.length>1?'s':''}`:'Add students'}
 
 /* ---------- Print + PDF ---------- */
-const pp=n=>'PHP '+Math.ceil(+n-1e-9).toLocaleString('en-PH');
+const pp=n=>'PHP '+(Math.ceil(+n-1e-9)+0).toLocaleString('en-PH');
 function printDoc(html){
   const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   const d=f.contentWindow.document;d.open();
@@ -612,12 +612,12 @@ const acts={
     <h2>Money in</h2><table><thead><tr><th>Source</th><th class="r">Amount</th></tr></thead><tbody>${ins.length?ins.map(e=>`<tr><td>${esc(e.name)}</td><td class="r">${pesoS(e.amount)}</td></tr>`).join(''):'<tr><td colspan="2">Nothing yet.</td></tr>'}</tbody></table>`)},
   pdfFund(){const{outs,ins}=fundRows(),people=fundStudentRows();
     pdfFile('class-fund-ledger-'+today()+'.pdf',{title:'Class fund ledger',sub:[[sec(),ABOUT.site,'Printed '+fmt(today())].filter(Boolean).join(' · ')],stats:[['Money in',pp(fundIn())],['Spent',pp(fundOut())],['Balance',(fundBal()<0?'-':'')+pp(Math.abs(fundBal()))],['Owed by students',pp(fundOwed())]],
-      sections:[{heading:'Student balances',head:['Student','Paid','Share of spending','Balance'],body:people.length?people.map(r=>[r.s.name,pp(r.paid),pp(r.spent),balText(r).replace('₱','PHP ')]):[['No students yet','','','']],cols:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}},
+      sections:[{heading:'Student balances',head:['Student','Paid','Balance'],body:people.length?people.map(r=>{const t=balText(r).replace('₱','PHP ');const st=r.debt>0?{textColor:[180,40,40],fontStyle:'bold'}:r.bal>0.004?{textColor:[22,101,52],fontStyle:'bold'}:{};return [r.s.name,pp(r.paid),{content:t,styles:st}]}):[['No students yet','','']],cols:{1:{halign:'right'},2:{halign:'right'}}},
                 {heading:'Withdrawals',head:['Date','Purpose','Students','Each','Amount'],body:outs.length?outs.map(e=>{const n=entryIds(e).length||1;return [fmt(e.date),e.purpose+(e.note?' ('+e.note+')':''),n,pp(e.amount/n),pp(e.amount)]}):[['','No withdrawals yet','','','']],cols:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}},
                 {heading:'Money in',head:['Source','Amount'],body:ins.length?ins.map(e=>[e.name,(e.amount<0?'-':'')+pp(Math.abs(e.amount))]):[['Nothing yet','']],cols:{1:{halign:'right'}}}]})},
   guide(){openGuide()},
   about(){location.hash='#about'},
-  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 31'}])},
+  menu(d,b){openMenu(b,[{head:esc(user&&user.email||'')+(sec()?'<br><b>'+esc(sec())+'</b>':'')},{act:'guide',label:'How to use this app'},{act:'about',label:'About'},{act:'editSection',label:sec()?'Edit section name':'Set section name'},{sep:1},{act:'backup',label:'Download backup'},{act:'restore',label:'Restore from backup'},{act:'newSem',label:'Start new semester',cls:'dng'},{sep:1},{act:'signout',label:'Sign out',cls:'dng'},{sep:1},{head:'Sheet, Singil! · version 32'}])},
   rowmenu(d,b){const s=S.students.find(x=>x.id===d.id);if(!s)return;openMenu(b,d.arch?[{act:'restoreStudent',id:s.id,label:'Restore'},{act:'delStudent',id:s.id,label:'Delete permanently',cls:'dng'}]:[{act:'toggleIrr',id:s.id,label:s.irregular?'Mark regular':'Mark irregular'},{act:'editStudent',id:s.id,label:'Edit'},{act:'archive',id:s.id,label:'Archive'}])},
   archive({id}){const s=S.students.find(x=>x.id===id);s.inactive=true;delete ui.marks[id];save('students');toast(s.name+' archived. Records kept.');render()},
   restoreStudent({id}){const s=S.students.find(x=>x.id===id);s.inactive=false;save('students');toast(s.name+' restored');render()},
